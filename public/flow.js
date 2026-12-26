@@ -4,13 +4,20 @@ const $=id=>document.getElementById(id), q=s=>document.querySelectorAll(s);
 const set=(c,v)=>q('.screen .'+c).forEach(e=>{ if(e.textContent!==String(v)) e.textContent=v; });
 let setup=false, lastMsg='';
 function layout(){
-  const w=Math.min(innerWidth,480), h=innerHeight, s=Math.min(w/1449,h/2576);
+  // 設計圖係 1449x2576 (9:16)，手機通常更高：唔好上下留黑邊。
+  // 闊度最多裁 10% 兩邊，中段再輕微拉高填滿剩餘高度，熱區同圖一齊變形所以仍然對位。
+  const w=Math.min(innerWidth,480), h=innerHeight;
+  const s=Math.min(h/2576,(w/1449)*1.1), left=(innerWidth-1449*s)/2;
+  const topH=300*s, botH=(2576-2310)*s;
   q('.part').forEach(p=>{
     const y0=+p.dataset.y0,y1=+p.dataset.y1, c=p.classList;
-    p.style.cssText=`width:${1449*s}px;height:${(y1-y0)*s}px;left:${(innerWidth-1449*s)/2}px;`+
-      (c.contains('top')?'top:0':c.contains('bot')?'bottom:0':
-       c.contains('mid')?`top:${300*s+(h-2576*s)/2}px`:`top:${(h-2576*s)/2}px`);
-    p.firstChild.style.transform=`scale(${s}) translateY(${-y0}px)`;
+    let height=(y1-y0)*s, top=(h-2576*s)/2, sy=s;
+    if(c.contains('top')) top=0;
+    else if(c.contains('bot')) top=h-height;
+    else if(c.contains('mid')){ top=topH; height=Math.max(0,h-topH-botH); sy=height/(y1-y0); }
+    else if(c.contains('all')){ top=0; height=h; sy=h/2576; }
+    p.style.cssText=`width:${1449*s}px;height:${height}px;left:${left}px;top:${top}px`;
+    p.firstChild.style.transform=`scale(${s},${sy}) translateY(${-y0}px)`;
   });
 }
 function mark(){
