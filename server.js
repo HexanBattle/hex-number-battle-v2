@@ -224,6 +224,7 @@ class PersistentStore {
     this.shopProducts = new Map();  // id -> product (admin-editable catalog)
     this.orders = [];               // Stripe orders, newest first
     this.chatHistory = new Map();   // sorted accountId pair -> {messages:[{id,accountId,name,text,at}],permanentBy:[accountId],permanentFrom:{accountId:cutoffMs}}
+    this.usedResume = new Map();    // resume-token jti -> expiry (single-use ai/local recovery)
     this.dataFile = opts.dataFile !== undefined ? opts.dataFile
       : (process.env.DATA_FILE || path.join(__dirname, 'data.json'));
     this.databaseUrl = opts.databaseUrl !== undefined ? opts.databaseUrl
@@ -242,7 +243,8 @@ class PersistentStore {
       staffAccounts:[...this.staffAccounts.values()],
       offers:[...this.offers.values()], offerClaims:this.offerClaims,
       shopProducts:[...this.shopProducts.values()], orders:this.orders,
-      chatHistory:[...this.chatHistory.entries()].map(([key,v])=>({key,...v})) };
+      chatHistory:[...this.chatHistory.entries()].map(([key,v])=>({key,...v})),
+      rooms:[...this.rooms.values()], usedResume:entries(this.usedResume) };
   }
   loadData(d){
     if (!d) return;
@@ -261,6 +263,13 @@ class PersistentStore {
       if (r && r.key && Array.isArray(r.messages))
         this.chatHistory.set(r.key, normalizeChatRecord(r));
     pruneChatHistory(this.chatHistory);
+    // Rooms survive a restart/deploy when the store does (file/Postgres).
+    // Drop day-old rooms so abandoned games do not accumulate forever.
+    for (const r of d.rooms || [])
+      if (r && r.code && r.game && Date.now()-(r.updatedAt||r.createdAt||0) < 24*3600e3)
+        this.rooms.set(r.code, r);
+    load(this.usedResume, d.usedResume);
+    for (const [k,exp] of this.usedResume) if (exp < Date.now()) this.usedResume.delete(k);
     const now = Date.now();
     for (const [k,s] of this.sessions) if (s.expiresAt < now) this.sessions.delete(k);
     for (const [k,s] of this.magicTokens) if (s.expiresAt < now) this.magicTokens.delete(k);
@@ -301,7 +310,7 @@ class PersistentStore {
   }
   flush(){ return this._pgQueue; }
   getRoom(code){ return this.rooms.get(code); }
-  setRoom(code, room){ this.rooms.set(code, room); }
+  setRoom(code, room){ room.updatedAt=Date.now(); this.rooms.set(code, room); this.save(); }
   getAccount(id){ return this.accounts.get(id); }
   setAccount(id, acct){ this.accounts.set(id, acct); this.save(); }
   deleteAccount(id){ this.accounts.delete(id); this.save(); }
@@ -500,6 +509,25 @@ function mergeAccounts(from, to){
 
 // ---------------------------------------------------------------- sessions
 function sessionSecret(){ return process.env.SESSION_SECRET || 'dev-only-insecure-secret'; }
+// Signed, single-use recovery token for ai/local games. Rooms live in
+// memory, so a deploy/restart mid-game used to strand the player with
+// room_not_found (shown as the room-code placeholder). The client can
+// exchange this token once for a fresh identical game, no extra charge.
+function makeResumeToken(payload){
+  const body=Buffer.from(JSON.stringify({...payload,jti:uid(),
+    exp:Date.now()+6*3600e3})).toString('base64url');
+  const sig=crypto.createHmac('sha256',sessionSecret()).update(body).digest('base64url');
+  return body+'.'+sig;
+}
+function readResumeToken(token){
+  const [body,sig]=String(token||'').split('.');
+  if(!body||!sig) return null;
+  const expect=crypto.createHmac('sha256',sessionSecret()).update(body).digest('base64url');
+  if(sig.length!==expect.length||
+     !crypto.timingSafeEqual(Buffer.from(sig),Buffer.from(expect))) return null;
+  try{ const p=JSON.parse(Buffer.from(body,'base64url').toString());
+    return p.exp>Date.now()?p:null; }catch(e){ return null; }
+}
 function signSessionToken(token){
   const sig = crypto.createHmac('sha256', sessionSecret()).update(token).digest('base64url');
   return token + '.' + sig;
@@ -2637,25 +2665,50 @@ const server = http.createServer(async (req,res)=>{
       if (!me) createSession(res, req, acct);
       return acct;
     };
+    const makeRoom=(acct,mode,sizeKey,specialMode)=>{
+      const level=levelFromXp(acct.xp); // server-authoritative; never trust client level
+      const code=roomCode();
+      const room={ code, mode, status: mode==='room'?'waiting':'playing',
+        createdAt:Date.now(), updatedAt:Date.now(),
+        players:{ blue:{name:acct.name,accountId:acct.id,token:uid()},
+                  red: mode==='ai'?{name:'電腦',accountId:null,token:uid()}
+                     : mode==='local'?{name:'紅方（同機）',accountId:null,token:uid()}:null },
+        game:newGame({sizeKey,specialMode,level,unlockedSpecials:acct.unlockedSpecials}),
+        poolLevel:level,poolUnlocked:(acct.unlockedSpecials||[]).slice(),
+        creatorLevel:level,creatorUnlocked:(acct.unlockedSpecials||[]).slice(),
+        reveal:{status:'none',requestedBy:null}, joinRequests:[], messages:[], spectators:[] };
+      store.setRoom(code,room);
+      return room;
+    };
+    const roomSession=(room,acct,deviceId,status=201)=>send(res,status,{
+      code:room.code, color:'blue', token:room.players.blue.token,
+      localRedToken: room.mode==='local'?room.players.red.token:null,
+      resumeToken: room.mode==='room'?null:makeResumeToken({
+        accountId:acct.id, deviceId:deviceId||null, mode:room.mode,
+        sizeKey:room.game.sizeKey, specialMode:room.game.specialMode }),
+      account:publicAccount(acct,true), state:publicState(room,'blue') });
     if (p==='/api/rooms' && req.method==='POST'){
       const b=await readBody(req);
       const acct=playerAccount(b);
       if (!spendEnergy(acct)) return send(res,402,{error:'out_of_energy',account:publicAccount(acct)});
       const mode=['room','ai','local'].includes(b.mode)?b.mode:'room';
-      const level=levelFromXp(acct.xp); // server-authoritative; never trust client level
-      const code=roomCode();
-      const room={ code, mode, status: mode==='room'?'waiting':'playing',
-        players:{ blue:{name:acct.name,accountId:acct.id,token:uid()},
-                  red: mode==='ai'?{name:'電腦',accountId:null,token:uid()}
-                     : mode==='local'?{name:'紅方（同機）',accountId:null,token:uid()}:null },
-        game:newGame({sizeKey:b.sizeKey,specialMode:b.specialMode,level,unlockedSpecials:acct.unlockedSpecials}),
-        poolLevel:level,poolUnlocked:(acct.unlockedSpecials||[]).slice(),
-        creatorLevel:level,creatorUnlocked:(acct.unlockedSpecials||[]).slice(),
-        reveal:{status:'none',requestedBy:null}, joinRequests:[], messages:[], spectators:[] };
-      store.setRoom(code,room);
-      return send(res,201,{ code, color:'blue', token:room.players.blue.token,
-        localRedToken: mode==='local'?room.players.red.token:null,
-        account:publicAccount(acct,true), state:publicState(room,'blue') });
+      return roomSession(makeRoom(acct,mode,b.sizeKey,b.specialMode),acct,b.deviceId);
+    }
+    if (p==='/api/rooms/resume' && req.method==='POST'){
+      const b=await readBody(req);
+      const payload=readResumeToken(b.resumeToken);
+      if (!payload || !['ai','local'].includes(payload.mode) ||
+          store.usedResume.has(payload.jti))
+        return send(res,404,{error:'room_not_found'});
+      // Same account, or same device (guest account may have been lost
+      // with the store in the same restart that lost the room).
+      if (!(me && me.id===payload.accountId) &&
+          !(payload.deviceId && b.deviceId===payload.deviceId))
+        return send(res,403,{error:'bad_token'});
+      store.usedResume.set(payload.jti,payload.exp);
+      const acct=playerAccount(b);
+      const room=makeRoom(acct,payload.mode,payload.sizeKey,payload.specialMode);
+      return roomSession(room,acct,b.deviceId,200);
     }
     const m = p.match(/^\/api\/rooms\/([A-Z0-9]{6})(\/(join|move|rematch|reveal|join-request|join-decision|chat|spectate|spectate-leave))?$/);
     if (m){
@@ -2818,7 +2871,7 @@ const server = http.createServer(async (req,res)=>{
         const err=applyMove(g,color,card,parseInt(b.q),parseInt(b.r),b.copyChoice);
         if (err){ g.hands[color].splice(idx,0,card); return send(res,400,{error:err}); }
         if (room.mode==='ai') runAiTurns(g);
-        awardIfFinished(room);
+        awardIfFinished(room); store.setRoom(room.code,room);
         return send(res,200,{ state:publicState(room,color) });
       }
       if (action==='rematch'){
