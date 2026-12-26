@@ -31,7 +31,6 @@ function mark(){
   });
   const u=currentUser||{};
   set('vLv',u.level??1); set('vCoin',(u.tokens??300).toLocaleString()); set('vEn',(u.energy??5)+'/5');
-  set('vMode',{room:'房號對戰',ai:'對電腦',local:'同機雙人'}[mode]);
   set('vMax','最多 '+({short:3,medium:6,long:8})[$('size').value]+' 張');
   $('joinRow').hidden=mode!=='room';
   q('#fLobby .st i').forEach(e=>{ const n=String(friendsData.onlineCount||0); if(e.textContent!==n) e.textContent=n; });
