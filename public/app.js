@@ -760,6 +760,7 @@ $('friendsBox').addEventListener('click',async e=>{
       renderFriends();
       if(acc)$('friendsMsg').textContent=t('friendNowFriends');
     }else if(rem){
+      if(window.confirmFriendRemove&&!await confirmFriendRemove(rem.dataset.friendRemove))return;
       friendsData=await api('/api/friends/remove',{id:rem.dataset.friendRemove});
       renderFriends(); $('friendsMsg').textContent=t('friendRemoved');
     }else if(join){
