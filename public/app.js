@@ -21,8 +21,8 @@ let currentUser=null, authProviders={}, profileRefreshedFor=null;
 let leavePromptShown=false, suppressLeavePrompt=false, lastGuestLevel=null;
 const providerLabel=p=>p==='email'?t('emailWord'):p==='guest'?t('guest'):p==='google'?'Google':'Apple';
 function friendlyError(msg){
-  const map={out_of_energy:t('outEnergy'),opponent_out_of_energy:t('outEnergyOpponent'),game_not_finished:t('draw'),tickets_full:t('outEnergy'),room_not_found:t('joinPlaceholder'),
-    room_full:t('joinPlaceholder'),waiting_for_opponent:t('waitingJoin'),
+  const map={out_of_energy:t('outEnergy'),opponent_out_of_energy:t('outEnergyOpponent'),game_not_finished:t('draw'),tickets_full:t('outEnergy'),room_not_found:t('roomGone'),
+    room_full:t('roomGone'),waiting_for_opponent:t('waitingJoin'),
     game_finished:t('draw'),not_your_turn:t('oppTurn'),
     card_not_in_hand:t('pickCard'),cell_occupied:t('coachSelected'),
     cell_not_found:t('coachSelected'),not_enough_tokens:t('errNotEnoughTokens'),
@@ -398,6 +398,22 @@ function openStory(){ const body=$('storyDialogBody');
 $('storyBtn').onclick=openStory;
 $('storyBtn2').onclick=openStory;
 
+let recovering=false;
+async function recoverRoom(){
+  // Server restarted/deployed mid-game and lost the in-memory room:
+  // exchange the signed resume token for a fresh identical ai/local
+  // game instead of stranding the player on a dead board.
+  if(recovering||!session||!session.resumeToken)return false;
+  recovering=true;
+  try{
+    const d=await api('/api/rooms/resume',
+      {resumeToken:session.resumeToken,name:$('name').value,deviceId});
+    enterGame(d);
+    $('gameMsg').textContent=t('roomGone');
+    return true;
+  }catch(e){ return false; }
+  finally{ recovering=false; }
+}
 function enterGame(d){
   session=d; state=d.state; selected=null;
   $('lobby').classList.add('hidden'); $('game').classList.remove('hidden');
@@ -407,7 +423,7 @@ function enterGame(d){
     const token=currentToken();
     const r=await api(`/api/rooms/${session.code}?token=${token}`);
     state=r.state; render();
-  }catch(e){} },1500);
+  }catch(e){ if(e.message==='room_not_found') recoverRoom(); } },1500);
 }
 function currentToken(){
   if(state&&state.mode==='local'&&state.turn==='red'&&session.localRedToken) return session.localRedToken;
@@ -671,7 +687,16 @@ async function place(q,r){
     state=d.state;selected=null;
     localStorage.setItem('hexTutorialDone','1');
     $('gameMsg').textContent='';render();
-  }catch(e){$('gameMsg').textContent=t('placeFail',{msg:friendlyError(e.message)});}
+  }catch(e){
+    if(e.message==='room_not_found'&&card&&await recoverRoom()){
+      const mine2=myColor();
+      const again=(state.hands[mine2]||[]).find(c=>c.type===card.type&&
+        (card.type==='special'?c.special===card.special:c.value===card.value));
+      if(again){ selected=again.id; render(); return place(q,r); }
+      return;
+    }
+    $('gameMsg').textContent=t('placeFail',{msg:friendlyError(e.message)});
+  }
 }
 
 // ---- friends, presence, join approval, chat ----

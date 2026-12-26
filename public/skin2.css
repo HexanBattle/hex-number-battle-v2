@@ -21,3 +21,13 @@ body{background:radial-gradient(circle at 15% 30%,rgba(0,168,255,.25),transparen
 .collection-grid div{padding:12px 4px;background:rgba(14,24,42,.9);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);border:1px solid var(--blu);font-size:22px}
 .collection-grid small{display:block;font-size:11px;margin-top:4px}
 .view-title{letter-spacing:.06em;text-shadow:0 0 12px rgba(0,168,255,.7)}
+
+/* Scoreboard: keep avatar/name/score stacked inside the panel.
+   The row layout above squeezed the name out of the panel on phones
+   (top avatar and name clipped in the 2026-12-27 screenshot). */
+.scores{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+.score{flex-direction:column;justify-content:center;min-width:0;overflow:hidden;padding:8px 6px}
+.score::before{width:40px;height:40px;flex:0 0 40px}
+.score span{max-width:100%;font-size:14px}
+.score b{font-size:30px;line-height:1.1}
+body.in-game{padding-top:max(10px,env(safe-area-inset-top))}
