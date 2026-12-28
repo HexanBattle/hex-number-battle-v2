@@ -118,19 +118,26 @@ body:not([data-view="home"]) .sign{display:none!important}
    Sprite top row = inactive cells, bottom row = active cells, both cut
    from lobby.webp (y 2310-2576); scale/crop mirrors flow.js layout()
    (art width = min(100vw,480px)*1.1, centred, sides cropped). */
-.bottomnav{--navw:calc(min(100vw,480px)*1.1);--navh:calc(var(--navw)*266/1449);
+.bottomnav{--navbox:min(100vw,480px);--navw:calc(var(--navbox)*1.1);
+  --navh:calc(var(--navw)*266/1449);
+  left:50%;right:auto;width:var(--navbox);transform:translateX(-50%);
   padding:0!important;height:calc(var(--navh) + env(safe-area-inset-bottom));
   background:#050d1c!important;border-top:0;box-shadow:none}
 .bottomnav::before{content:none}
+/* Each button shows ITS OWN cell of the same 5-icon set: the sprite is
+   centred over the whole nav bar, so a button's background offset is the
+   sprite's left edge minus that button's own left edge. (v19 wrongly
+   added one cell width per index, so every button showed the home icon.)
+   Inactive = top row (pale icon), active = bottom row (same icon gold). */
 .bottomnav .navbtn{--i:0;position:relative;border-radius:0!important;border:0!important;
   min-height:0;height:100%;padding:0;gap:0;font-weight:900;box-shadow:none!important;
-  color:#9fbcd8!important;background-image:url(img/nav-sprite.webp?v=20261228v19)!important;
+  color:#9fbcd8!important;background-image:url(img/nav-sprite.webp?v=20261228v21)!important;
   background-repeat:no-repeat;background-size:var(--navw) calc(var(--navw)*532/1449);
-  background-position:calc((100vw - var(--navw))/2 + var(--i)*var(--navw)*290/1449 - var(--i)*20vw) 0}
+  background-position:calc((var(--navbox) - var(--navw))/2 - var(--i)*var(--navbox)/5) 0}
 .bottomnav .navbtn:nth-child(2){--i:1}.bottomnav .navbtn:nth-child(3){--i:2}
 .bottomnav .navbtn:nth-child(4){--i:3}.bottomnav .navbtn:nth-child(5){--i:4}
 .bottomnav .navbtn.active{color:#ffd36a!important;
-  background-position:calc((100vw - var(--navw))/2 + var(--i)*var(--navw)*290/1449 - var(--i)*20vw) calc(var(--navh)*-1)}
+  background-position:calc((var(--navbox) - var(--navw))/2 - var(--i)*var(--navbox)/5) calc(var(--navh)*-1)}
 .bottomnav .nav-label{position:absolute;left:2px;right:2px;
   bottom:calc(var(--navw)*24/1449 + env(safe-area-inset-bottom));
   font-size:calc(var(--navw)*40/1449)!important;line-height:1.4!important;white-space:nowrap;overflow:hidden}
