@@ -1977,7 +1977,7 @@ async function main(){
       assert.strictEqual((i18nJs.match(new RegExp('"'+k+'":','g'))||[]).length,13,'tutorial key '+k+' in 13 languages');
     assert.ok(appJs.includes('const legal=!tutorial&&selCard'),'tutorial: only target cell gold, no legal glow on all empties');
     assert.ok(appJs.includes('dominant-baseline="central"'),'tutorial cell label inside cell centre');
-    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v65')&&indexHtml2.includes('id="tutProgFill"'),'tutorial banner + progress + v55 cache');
+    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v66')&&indexHtml2.includes('id="tutProgFill"'),'tutorial banner + progress + v55 cache');
     assert.ok(appJs.includes("if($('rTutorialBtn'))$('rTutorialBtn').onclick=()=>startTutorial();"),'tutorial button starts tutorial');
     const tutCode=appJs.slice(appJs.indexOf('// ---- Interactive tutorial'),appJs.indexOf('function copyNeighbours'));
     assert.ok(!tutCode.includes('api('),'tutorial never calls server (no energy/record/XP/tokens)');
@@ -1989,7 +1989,16 @@ async function main(){
     assert.ok(tutCode.includes('scores:{blue:13,red:17}')&&tutCode.includes('27/26'),'tutorial scripted scores');
     assert.strictEqual((tutCode.match(/auto:\{cell:/g)||[]).length,3,'opponent auto moves x3 (4/7/6)');
     assert.ok(tutCode.includes('tutScheduleAuto')&&tutCode.includes('tutWaitOpp'),'opponent turns scheduled + wait hint');
-    assert.ok(skin2b.includes('.tut-banner{height:118px')&&skin2b.includes('.tut-actions.tut-okonly{flex:0 0 auto}')&&skin2b.includes('width:76px;min-width:76px;height:36px'),'fixed-height banner, OK inline last line 76x36');
+    assert.ok(skin2b.includes('.tut-banner{height:118px')&&skin2b.includes('.tut-actions.tut-okonly{flex:0 0 auto}'),'fixed-height banner, Next inline last line');
+    // Next button: localised "Next ->" (not OK) + pulse, sized to fit
+    // long labels on one line without crowding the prompt out.
+    const tutNextLabels=[...i18nJs.matchAll(/"tutNext": "([^"]*)"/g)].map(m=>m[1]);
+    assert.strictEqual(tutNextLabels.length,13,'tutNext in 13 languages');
+    assert.ok(tutNextLabels.every(v=>v.endsWith('→')&&v!=='OK'),'tutNext labels all Next + arrow, no OK');
+    assert.strictEqual(tutNextLabels[0],'下一步 →','zh-HK tutNext');
+    assert.ok(tutCode.includes("mk(t('tutNext'),()=>tutAdvance(),'primary tut-ok')")&&!tutCode.includes("mk('OK'"),'tutorial button uses tutNext label');
+    assert.ok(skin2b.includes('animation:tutNextPulse 1s ease-in-out infinite')&&skin2b.includes('@keyframes tutNextPulse'),'Next button pulses');
+    assert.ok(skin2b.includes('min-width:104px;max-width:132px')&&skin2b.includes('white-space:nowrap;overflow:visible'),'Next button fits long labels, capped width');
     assert.ok(skin2b.includes('.tut-progress')&&skin2b.includes('.hex.tut-opp-cell .tut-ring.opp'),'progress bar + opponent red frame');
     assert.ok(skin2b.includes('.hex.tut-glow-cell .tut-ring'),'target gold ring outranks .hex.empty polygon');
     assert.ok(appJs.includes('class="tut-dot"')&&!appJs.includes("t('tutTapCell')"),'target cell: gold ring + dot, no words inside');
@@ -2009,7 +2018,7 @@ async function main(){
     assert.ok(indexHtml2.includes('id="tutWelcome"'),'welcome overlay present');
     assert.strictEqual((i18nJs.match(/"tutWelcomeText": "[^"]*\\n/g)||[]).length,13,'welcome text balanced lines');
     const hexVer=(indexHtml2.match(/<meta name="hex-version" content="([^"]+)">/)||[])[1];
-    assert.strictEqual(hexVer,'20261228v65','version meta single source');
+    assert.strictEqual(hexVer,'20261228v66','version meta single source');
     for(const f of ['skin2.css','i18n.js','special-icons.js','app.js','flow.js'])
       assert.ok(indexHtml2.includes('/'+f+'?v='+hexVer),f+' cache ref syncs with version meta');
     assert.strictEqual((indexHtml2.match(/data-version/g)||[]).length,2,'welcome + home version footers');
