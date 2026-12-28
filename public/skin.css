@@ -74,6 +74,10 @@ html[lang^="zh"] #setup .chips button[data-value="medium"]::after{font-size:12px
 .part{position:absolute;overflow:hidden}
 .part .st{position:relative;width:1449px;height:2576px;transform-origin:0 0}.st img{display:block;width:1449px}
 .st span{position:absolute;white-space:nowrap}.st span i{font-style:normal;color:#ffd666}
+/* Inner data-flow labels flow inside their slot (centred), not absolute:
+   absolute inner spans started at the slot centre and ran right,
+   overlapping neighbours / clipping at the slot edge (2026-12-28). */
+.st span>span{position:static}
 /* Selected hotspots: frame is an SVG stroke following the art's
    cut corners, not a rounded-rect box-shadow ring (2026-12-28).
    Lobby mode cards cut top-left + bottom-right only; setup cards

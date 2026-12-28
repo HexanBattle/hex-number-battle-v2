@@ -56,11 +56,11 @@ function applyFlowLang(){
   q('[data-flow]').forEach(e=>{e.textContent=flowText(e.dataset.flow);});
   q('[data-flow-placeholder]').forEach(e=>{e.placeholder=flowText(e.dataset.flowPlaceholder);});
   // Shrink long translations inside their art slot instead of overflowing.
-  q('.screen .st span').forEach(e=>{
+  // Measure the outer slot span (inner labels flow inside it, centred).
+  q('.screen .st>span').forEach(e=>{
     if(!e.dataset.baseSize)e.dataset.baseSize=parseFloat(getComputedStyle(e).fontSize)||16;
     e.style.fontSize=e.dataset.baseSize+'px';
-    const box=e.parentElement?.getBoundingClientRect().width||0;
-    const limit=parseFloat(e.style.width)||400;
+    const limit=e.clientWidth||parseFloat(e.style.width)||400;
     let size=+e.dataset.baseSize, guard=0;
     while(e.scrollWidth>limit&&size>18&&guard++<24){size-=2;e.style.fontSize=size+'px';}
   });
