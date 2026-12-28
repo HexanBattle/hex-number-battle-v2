@@ -9,6 +9,8 @@ document.querySelectorAll('[data-version]').forEach(el=>{el.textContent=HEX_VERS
 const ICONS=window.SpecialIcons; // detailed SVG icons, one colour/glow per card (special-icons.js)
 let mode='room', session=null, state=null, selected=null, poll=null, gameMenuOpen=false;
 let tutorial=null; // client-only guided game: no server, no energy/record/XP/tokens
+const sfx=(n,d)=>{try{window.HexSfx&&window.HexSfx.play(n,d);}catch(e){}};
+let sfxMoveSeen=null,sfxOwnMove=false,sfxEndSeen=null;
 const hexReturningPlayer=!!(localStorage.getItem('hexDeviceId')||localStorage.getItem('hexName'));
 let deviceId=localStorage.getItem('hexDeviceId');
 if(!deviceId){deviceId=Math.random().toString(36).slice(2)+Date.now();localStorage.setItem('hexDeviceId',deviceId);}
@@ -35,7 +37,7 @@ function rulesDemo(){
   atk.classList.remove('hex-drop-in');pulse.classList.remove('pulse-ring');
   atk.setAttribute('opacity','0');pulse.setAttribute('opacity','0');
   flips.forEach(g=>{g.classList.remove('flip-anim');
-    g.querySelector('.rflip-img').setAttribute('href','/img/tile-red.webp?v=20261228v71');});
+    g.querySelector('.rflip-img').setAttribute('href','/img/tile-red.webp?v=20261228v72');});
   keeps.forEach(g=>g.classList.remove('keep-pulse'));
   fb.concat(kb).forEach(g=>g.setAttribute('opacity','0'));
   if(stage){stage.textContent=t('rStagePlace');stage.setAttribute('fill','#bae6fd');}
@@ -43,7 +45,7 @@ function rulesDemo(){
   const cells=[...document.querySelectorAll('.rscore-cell')];
   const scoreFlips=[...document.querySelectorAll('.rscore-flip')];
   scoreFlips.forEach(g=>{g.classList.remove('flip-anim');
-    g.querySelector('.rscore-flip-img').setAttribute('href','/img/tile-'+g.dataset.start+'.webp?v=20261228v71');});
+    g.querySelector('.rscore-flip-img').setAttribute('href','/img/tile-'+g.dataset.start+'.webp?v=20261228v72');});
   const moves=[...document.querySelectorAll('.rmove-cell')].sort((a,b)=>a.dataset.move-b.dataset.move);
   const empties=[...document.querySelectorAll('.rscore-empty')];
   const rings=[...document.querySelectorAll('.rcount-ring')];
@@ -70,7 +72,7 @@ function rulesDemo(){
         void g.getBBox;g.classList.add('flip-anim');
         const ring=rings[cells.indexOf(g)];if(ring)ring.classList.add('on');
         rulesTimers.push(setTimeout(()=>{g.querySelector('.rscore-flip-img')
-          .setAttribute('href','/img/tile-'+cell.dataset.owner+'.webp?v=20261228v71');},325));
+          .setAttribute('href','/img/tile-'+cell.dataset.owner+'.webp?v=20261228v72');},325));
       });
       if(scap)scap.textContent=t('rScoreFlipCap',{name:cell.dataset.owner==='blue'?'Blu':'Rex',
         val:cell.dataset.val,flip:cell.dataset.flip,gain:cell.dataset.gain,
@@ -93,7 +95,7 @@ function rulesDemo(){
     if(stage){stage.textContent=t('rStageFlip');stage.setAttribute('fill','#7eeeff');}
     flips.forEach((g,i)=>rulesTimers.push(setTimeout(()=>{
       void g.getBBox;g.classList.add('flip-anim');
-      setTimeout(()=>{g.querySelector('.rflip-img').setAttribute('href','/img/tile-blue.webp?v=20261228v71');
+      setTimeout(()=>{g.querySelector('.rflip-img').setAttribute('href','/img/tile-blue.webp?v=20261228v72');
         if(fb[i])fb[i].setAttribute('opacity','1');},325);
     },i*220)));
   },1900));
@@ -730,6 +732,17 @@ function render(){
     const key=state.code+':'+state.moveNo;
     if(profileRefreshedFor!==key){ profileRefreshedFor=key; refreshWallet(); }
   }
+  // SFX: opponent/AI move heard via moveNo change (own move already sounded
+  // in place()); first sight of a game only sets the baseline, no sound.
+  if(!tutorial&&state.code){
+    const mk=state.code+':'+state.moveNo;
+    if(sfxMoveSeen===null||sfxMoveSeen.split(':')[0]!==state.code)sfxMoveSeen=mk;
+    else if(sfxMoveSeen!==mk){sfxMoveSeen=mk;
+      if(sfxOwnMove)sfxOwnMove=false;
+      else if(state.lastMove)sfx(typeof state.lastMove.card==='string'?state.lastMove.card:'place');}
+    if(state.gameStatus==='finished'&&!spec&&sfxEndSeen!==mk){sfxEndSeen=mk;
+      sfx(state.winner==='draw'?'draw':state.winner===mine?'win':'lose',250);}
+  }
   updateGuestReminders();
   renderJoinRequests(); renderChat();
   // first-time coach (interactive tutorial hint, dismissible by playing)
@@ -782,7 +795,7 @@ function render(){
     const tileKey=c.owner==='blue'||c.owner==='red'?c.owner
       :c.owner==='neutral'?'bombed-'+(c.prevOwner||'blue'):'empty';
     const tw=Math.sqrt(3)*size*0.98, th=size*2*0.98;
-    const tile=c.owner==='special'?'':`<image class="tile-img" href="/img/${TILE_IMG[tileKey]}.webp?v=20261228v71" x="${(x-tw/2).toFixed(1)}" y="${(y-th/2).toFixed(1)}" width="${tw.toFixed(1)}" height="${th.toFixed(1)}" preserveAspectRatio="none"></image>`;
+    const tile=c.owner==='special'?'':`<image class="tile-img" href="/img/${TILE_IMG[tileKey]}.webp?v=20261228v72" x="${(x-tw/2).toFixed(1)}" y="${(y-th/2).toFixed(1)}" width="${tw.toFixed(1)}" height="${th.toFixed(1)}" preserveAspectRatio="none"></image>`;
     const icon=c.owner==='special'
       ?ICONS.svg(c.copiedSpecial||c.special,{x:(x-tw/2).toFixed(1),y:(y-th/2).toFixed(1),
         width:tw.toFixed(1),height:th.toFixed(1),className:'board-special-icon',faction:c.specialOwner}):'';
@@ -823,7 +836,7 @@ function render(){
       ?t('special'+card.special.replace(/^./,c=>c.toUpperCase())):String(card.value);
     b.setAttribute('aria-label',b.title);
     b.disabled=state.turn!==mine||state.gameStatus!=='playing';
-    b.onclick=()=>{if(tutorial)return tutorialPick(card);selected=selected===card.id?null:card.id;render();};
+    b.onclick=()=>{if(tutorial)return tutorialPick(card);selected=selected===card.id?null:card.id;if(selected)sfx('select');render();};
     $('hand').appendChild(b);
   });
   if(state.reveal.status==='requested')
@@ -918,7 +931,7 @@ function renderTutorial(){
   act.className='tut-actions'+(st.next?' tut-okonly':'');
   const mk=(label,fn,cls)=>{const btn=document.createElement('button');btn.type='button';
     btn.className='tut-btn '+(cls||'');btn.textContent=label;btn.onclick=fn;act.appendChild(btn);};
-  if(st.next)mk(t('tutNext'),()=>tutAdvance(),'primary tut-ok');
+  if(st.next)mk(t('tutNext'),()=>{sfx('tutorial-next');tutAdvance();},'primary tut-ok');
   if(st.done){
     // Done destinations: AI/room open that mode's setup page (map size +
     // specials; room also shows the join row) where Start creates the
@@ -939,7 +952,7 @@ function tutorialPick(card){
   if(st.card&&card.id!==st.card)return tutWrong('tutWrongCard');
   if(st.cell)return tutWrong('tutWrongCell');
   if(!st.card)return tutWrong('tutWrongCard');
-  tutorial.hint=null;selected=card.id;
+  tutorial.hint=null;selected=card.id;sfx('select');
   tutorial.stage++;
   render();renderTutorial();
 }
@@ -963,9 +976,12 @@ function tutorialPlace(q,r){
       if(n.owner==='blue'||n.owner==='red'){n.prevOwner=n.owner;n.owner='neutral';}
   }else{
     cell.owner='blue';cell.value=card.value;
+    let flipped=0;
     for(const n of tutNeighbours(q,r))
-      if(n.owner==='red'&&card.value>n.value)n.owner='blue'; // strictly greater flips
+      if(n.owner==='red'&&card.value>n.value){n.owner='blue';flipped++;} // strictly greater flips
+    if(flipped)sfx('flip',140);
   }
+  sfx(card.type==='special'?card.special:'place');
   tutScores();
   tutorial.stage++;
   if(tutStage().done){
@@ -984,8 +1000,10 @@ function tutScheduleAuto(){
     const [q,r]=st.auto.cell;
     const c=state.cells.find(x=>x.q===q&&x.r===r);
     c.owner='red';c.value=st.auto.value;state.lastMove={q,r};
+    let oflipped=0;
     for(const n of tutNeighbours(q,r))
-      if(n.owner==='blue'&&st.auto.value>n.value)n.owner='red'; // opponent flips by same rule
+      if(n.owner==='blue'&&st.auto.value>n.value){n.owner='red';oflipped++;} // opponent flips by same rule
+    sfx('place');if(oflipped)sfx('flip',140);
     tutScores();tutorial.stage++;render();renderTutorial();
   },1600);
 }
@@ -1038,7 +1056,12 @@ async function place(q,r){
   try{
     const d=await api(`/api/rooms/${session.code}/move`,
       {token:currentToken(),cardId:selected,q,r,copyChoice});
-    state=d.state;selected=null;
+    const beforeOwners={};(state?state.cells:[]).forEach(c=>beforeOwners[c.q+','+c.r]=c.owner);
+    state=d.state;selected=null;sfxOwnMove=true;
+    sfx(card&&card.type==='special'?card.special:'place');
+    if(state.cells.some(c=>beforeOwners[c.q+','+c.r]&&beforeOwners[c.q+','+c.r]!==c.owner&&
+      (beforeOwners[c.q+','+c.r]==='blue'||beforeOwners[c.q+','+c.r]==='red')&&
+      (c.owner==='blue'||c.owner==='red')))sfx('flip',140);
     localStorage.setItem('hexTutorialDone','1');
     $('gameMsg').textContent='';render();
   }catch(e){

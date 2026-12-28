@@ -575,3 +575,10 @@ body:not([data-view="home"]) #joinRow,body.in-game #joinRow{display:none!importa
 /* Solid page background off-home stops iOS scroll ghosting from the
    radial-gradient repaint under the fixed bottom nav. */
 body:not([data-view="home"]):not(.in-game){background:#050a14!important}
+
+/* v72 SFX mute toggle: sits left of the language globe in the header */
+.sfx-btn{position:absolute;top:50%;right:60px;transform:translateY(-50%);width:38px;height:38px;
+ border-radius:50%;border:1.5px solid rgba(125,211,252,.55);background:rgba(2,6,23,.45);
+ box-shadow:0 0 8px rgba(56,189,248,.4);font-size:17px;line-height:1;cursor:pointer;z-index:5}
+.sfx-btn:active{transform:translateY(-50%) scale(.96)}
+@media (max-width:380px){.sfx-btn{right:54px;width:36px;height:36px}}
