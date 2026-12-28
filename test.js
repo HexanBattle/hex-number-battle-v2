@@ -1848,7 +1848,7 @@ async function main(){
         assert.ok(I18N.dict[code][k],code+' stage key '+k);
     // 13-language layout audit: every rules key present in every language,
     // no English fallback, tall-script line-height + long-word safeguards.
-    const rulesKeys=['rGoalK','rGoal1','rGoal2','rGoal3','rStep1','rStep1cap','rStep1d','rStep2','rStep2d','rStep3','rStep3d','rCardsTitle','rDescLock','rDescBomb','rDescReverse','rDescSeal','rDescBoost','rDescWeaken','rDescWild','rDescExtra','rDescSwap','rDescCopy','rDescRepair','rCardsNote','rMapTitle','rSmall','rMedium','rLarge','rEach','rRecommended','rHandTitle','rHand1','rHand2','rHand3','rHand4','rHand5','rHand6','rTipsTitle','rTip1','rTip2','rTip3','rTutorial','rReplay','rWin','navHome','navProfile','navShop','navOffers','navHelp','blue','red'];
+    const rulesKeys=['rGoalK','rGoal1','rGoal2','rGoal3','rStep1','rStep1cap','rStep1d','rStep2','rStep2d','rStep3','rStep3d','rCardsTitle','rDescLock','rDescBomb','rDescReverse','rDescSeal','rDescBoost','rDescWeaken','rDescWild','rDescExtra','rDescSwap','rDescCopy','rDescRepair','rCardsNote','rMapTitle','rSmall','rMedium','rLarge','rEach','rRecommended','rHandTitle','rHand1','rHand2','rHand3','rHand4','rHand5','rHand6','rTipsTitle','rTip1','rTip2','rTip3','rTutorial','rWin','navHome','navProfile','navShop','navOffers','navHelp','blue','red'];
     assert.strictEqual(Object.keys(I18N.dict).length,13,'13 languages');
     for(const code of Object.keys(I18N.dict)){
       for(const k of rulesKeys) assert.ok(I18N.dict[code][k]&&String(I18N.dict[code][k]).trim(),code+' rules/nav key '+k);
@@ -1882,6 +1882,10 @@ async function main(){
     assert.ok(appJs.includes('both names share ONE font size'),'score names shrink together, full display');
     assert.ok(skin2.includes('html[lang="fr"] .rules .rhero .goal'),'long-word hero size');
     assert.ok(skin2.includes('.rules .rscore-win{font-size:clamp(9px,3cqi,12px)}'),'winner badge fits long words');
+    // STEP2 auto-loops: no replay button; caption centred, unobstructed.
+    assert.ok(!indexHtml.includes('rReplayBtn')&&!indexHtml.includes('class="rreplay"'),'no STEP2 replay button');
+    assert.ok(!appJs.includes('rReplayBtn')&&!skin2.includes('.rreplay'),'no STEP2 replay handler/CSS');
+    assert.ok(indexHtml.includes('id="rStage"')&&indexHtml.includes('x="160" y="232" text-anchor="middle"'),'STEP2 caption centred');
     // Alignment: STEP1 drop lands exactly in dashed cell; STEP3 dashed
     // empties coincide with move cells; scoreboard names never truncate.
     const floatM=indexHtml.match(/float-drop[^>]*><g class=""\s+style="transform-origin:([\d.]+)px ([\d.]+)px"><image[^>]*x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"\/><text x="([\d.]+)" y="([\d.]+)"/);
@@ -1913,6 +1917,28 @@ async function main(){
     assert.ok(indexHtml.includes('<li data-i18n="rHand4"></li>')&&!indexHtml.includes('<b data-i18n="rHand4">'),'rHand4 not bold/gold highlighted');
     assert.ok(skin2.includes('.rules ul{margin:0;padding-left:18px;line-height:1.75;color:#e2e8f0'),'rules bullets uniform white');
     console.log('2A pointy tiles + rules page ok');
+  }
+
+
+  // Interactive tutorial: client-only scripted board, 13 languages.
+  {
+    const appJs=fs.readFileSync(path.join(__dirname,'public/app.js'),'utf8');
+    const i18nJs=fs.readFileSync(path.join(__dirname,'public/i18n.js'),'utf8');
+    const indexHtml2=fs.readFileSync(path.join(__dirname,'public/index.html'),'utf8');
+    const skin2b=fs.readFileSync(path.join(__dirname,'public/skin2.css'),'utf8');
+    const tutKeys=['tutTitle','tutFree','tutSkip','tutNext','tutPick','tutPlace','tutFlip','tutKeep','tutBombPick','tutBombPlace','tutBombDone','tutFillPick','tutFillPlace','tutOpp','tutLastPick','tutLastPlace','tutDone','tutWrongCard','tutWrongCell','tutPlayAI','tutPlayRoom','tutBackHelp'];
+    for(const k of tutKeys)
+      assert.strictEqual((i18nJs.match(new RegExp('"'+k+'":','g'))||[]).length,13,'tutorial key '+k+' in 13 languages');
+    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v48'),'tutorial banner + v48 cache');
+    assert.ok(appJs.includes("if($('rTutorialBtn'))$('rTutorialBtn').onclick=()=>startTutorial();"),'tutorial button starts tutorial');
+    const tutCode=appJs.slice(appJs.indexOf('// ---- Interactive tutorial'),appJs.indexOf('function copyNeighbours'));
+    assert.ok(!tutCode.includes('api('),'tutorial never calls server (no energy/record/XP/tokens)');
+    assert.ok(tutCode.includes("exitTutorial('help')")&&tutCode.includes('tutWrongCard')&&tutCode.includes('tutWrongCell'),'skip/exit + gentle wrong-tap hints');
+    assert.ok(skin2b.includes('.tut-glow-card')&&skin2b.includes('.hex .tut-ring'),'glow card + cell styles');
+    // Scripted arithmetic: 17/25 -> 5 flips 3 -> 25/22 -> bomb greys 6,5,8
+    // -> 19/14 -> 10 -> 29/14 -> opp 6 -> 29/20 -> 2 fills -> 31/20.
+    assert.ok(tutCode.includes('scores:{blue:17,red:25}')&&tutCode.includes("state.winner='blue'"),'tutorial scripted scores/winner');
+    console.log('interactive tutorial ok');
   }
 
   const bill=await post('/api/billing/checkout',{pack:'pack_small'});
