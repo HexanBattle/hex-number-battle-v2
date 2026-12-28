@@ -29,7 +29,7 @@ function rulesDemo(){
   atk.classList.remove('hex-drop-in');pulse.classList.remove('pulse-ring');
   atk.setAttribute('opacity','0');pulse.setAttribute('opacity','0');
   flips.forEach(g=>{g.classList.remove('flip-anim');
-    g.querySelector('.rflip-img').setAttribute('href','/img/tile-red.webp?v=20261228v43');});
+    g.querySelector('.rflip-img').setAttribute('href','/img/tile-red.webp?v=20261228v46');});
   keeps.forEach(g=>g.classList.remove('keep-pulse'));
   fb.concat(kb).forEach(g=>g.setAttribute('opacity','0'));
   if(stage){stage.textContent=t('rStagePlace');stage.setAttribute('fill','#bae6fd');}
@@ -37,7 +37,7 @@ function rulesDemo(){
   const cells=[...document.querySelectorAll('.rscore-cell')];
   const scoreFlips=[...document.querySelectorAll('.rscore-flip')];
   scoreFlips.forEach(g=>{g.classList.remove('flip-anim');
-    g.querySelector('.rscore-flip-img').setAttribute('href','/img/tile-'+g.dataset.start+'.webp?v=20261228v43');});
+    g.querySelector('.rscore-flip-img').setAttribute('href','/img/tile-'+g.dataset.start+'.webp?v=20261228v46');});
   const moves=[...document.querySelectorAll('.rmove-cell')].sort((a,b)=>a.dataset.move-b.dataset.move);
   const empties=[...document.querySelectorAll('.rscore-empty')];
   const rings=[...document.querySelectorAll('.rcount-ring')];
@@ -64,7 +64,7 @@ function rulesDemo(){
         void g.getBBox;g.classList.add('flip-anim');
         const ring=rings[cells.indexOf(g)];if(ring)ring.classList.add('on');
         rulesTimers.push(setTimeout(()=>{g.querySelector('.rscore-flip-img')
-          .setAttribute('href','/img/tile-'+cell.dataset.owner+'.webp?v=20261228v43');},325));
+          .setAttribute('href','/img/tile-'+cell.dataset.owner+'.webp?v=20261228v46');},325));
       });
       if(scap)scap.textContent=t('rScoreFlipCap',{name:cell.dataset.owner==='blue'?'Blu':'Rex',
         val:cell.dataset.val,flip:cell.dataset.flip,gain:cell.dataset.gain,
@@ -87,7 +87,7 @@ function rulesDemo(){
     if(stage){stage.textContent=t('rStageFlip');stage.setAttribute('fill','#7eeeff');}
     flips.forEach((g,i)=>rulesTimers.push(setTimeout(()=>{
       void g.getBBox;g.classList.add('flip-anim');
-      setTimeout(()=>{g.querySelector('.rflip-img').setAttribute('href','/img/tile-blue.webp?v=20261228v43');
+      setTimeout(()=>{g.querySelector('.rflip-img').setAttribute('href','/img/tile-blue.webp?v=20261228v46');
         if(fb[i])fb[i].setAttribute('opacity','1');},325);
     },i*220)));
   },1900));
@@ -668,8 +668,16 @@ function render(){
   if(!state)return;
   $('blueName').textContent=(state.players.blue?.name||t('blue'))+' · '+t('blue');
   $('redName').textContent=(state.players.red?.name||t('waitingJoin'))+' · '+t('red');
-  // Shrink long names to fit the score frame instead of clipping them.
-  if(typeof getComputedStyle==='function')for(const id of['blueName','redName']){const el=$(id);el.style.fontSize='';let fs=parseFloat(getComputedStyle(el).fontSize);while(el.clientWidth&&el.scrollWidth>el.clientWidth&&fs>8){fs-=.5;el.style.fontSize=fs+'px'}}
+  // Shrink long names to fit the score frame instead of clipping them
+  // (no ellipsis): both names share ONE font size so the two sides stay
+  // on the same baseline at the same size.
+  if(typeof getComputedStyle==='function'){
+    const els=[$('blueName'),$('redName')];
+    els.forEach(el=>el.style.fontSize='');
+    let fs=Math.min(...els.map(el=>parseFloat(getComputedStyle(el).fontSize)));
+    const fits=()=>els.every(el=>!el.clientWidth||el.scrollWidth<=el.clientWidth);
+    while(!fits()&&fs>6.5){fs-=.5;els.forEach(el=>el.style.fontSize=fs+'px')}
+  }
   $('blueScore').textContent=state.scores.blue;
   $('redScore').textContent=state.scores.red;
   const spec=isSpectator();
@@ -703,7 +711,7 @@ function render(){
   revealBtn.classList.toggle('hidden',spec||finished||state.mode==='local'||state.reveal.status==='accepted');
   revealBtn.classList.toggle('is-accept',revealAccept);
   revealBtn.classList.toggle('is-pending',revealPending);
-  revealBtn.textContent=revealAccept?'✓ 👁️ 200🪙':revealPending?'👁️ 200🪙 …':'👁️ 200🪙';
+  revealBtn.textContent=revealAccept?'✓ 👁️ '+t('revealAccept'):revealPending?'👁️ '+t('revealShort')+' …':'👁️ '+t('revealShort')+' 🪙200 '+t('tokens');
   revealBtn.setAttribute('aria-label',t(revealAccept?'revealAccept':'reveal'));
   revealBtn.title=t(revealAccept?'revealAccept':'reveal');
   if(state.gameStatus==='finished'&&!spec){
@@ -720,6 +728,34 @@ function render(){
   } else coach.classList.add('hidden');
 
   const size=state.size>36?27:state.size>20?32:38;
+  // Legal-cell glow: a selected hand card (number or special) lights
+  // every empty cell it can be placed on, like 1.0. Special cards also
+  // mark their effect-target cells (cyan dashed): e.g. Repair marks the
+  // bombed neutral cells it would restore, Bomb/Reverse/Wild the
+  // numbered cells they would hit, Steal the two cells that swap.
+  const selCard=(!spec&&state.gameStatus==='playing'&&state.turn===mine&&selected)
+    ?(state.hands[mine]||[]).find(c=>c.id===selected):null;
+  const opp=mine==='blue'?'red':'blue';
+  const numbered=c=>c.owner==='blue'||c.owner==='red';
+  const isTarget=c=>{
+    if(!selCard||selCard.type!=='special')return false;
+    switch(selCard.special){
+      case 'lock': return numbered(c);
+      case 'bomb': case 'reverse': return numbered(c)&&!c.locked;
+      case 'boost': return c.owner===mine;
+      case 'weaken': return c.owner===opp;
+      case 'wild': return c.owner===opp&&!c.locked;
+      case 'repair': return c.owner==='neutral';
+      case 'copy': return c.owner===mine||(c.owner==='special'&&c.special&&c.special!=='copy');
+      case 'swap': {
+        const own=state.cells.filter(n=>n.owner===mine),foe=state.cells.filter(n=>n.owner===opp);
+        if(!own.length||!foe.length)return false;
+        const a=own.reduce((m,n)=>n.value<m.value?n:m),b=foe.reduce((m,n)=>n.value>m.value?n:m);
+        return c===a||c===b;
+      }
+      default: return false; // seal/extra: legal empties only
+    }
+  };
   const board=$('board');
   board.setAttribute('viewBox',boardViewBox(state.cells,size));
   board.setAttribute('preserveAspectRatio','xMidYMid meet');
@@ -734,16 +770,18 @@ function render(){
     const tileKey=c.owner==='blue'||c.owner==='red'?c.owner
       :c.owner==='neutral'?'bombed-'+(c.prevOwner||'blue'):'empty';
     const tw=Math.sqrt(3)*size*0.98, th=size*2*0.98;
-    const tile=c.owner==='special'?'':`<image class="tile-img" href="/img/${TILE_IMG[tileKey]}.webp?v=20261228v43" x="${(x-tw/2).toFixed(1)}" y="${(y-th/2).toFixed(1)}" width="${tw.toFixed(1)}" height="${th.toFixed(1)}" preserveAspectRatio="none"></image>`;
+    const tile=c.owner==='special'?'':`<image class="tile-img" href="/img/${TILE_IMG[tileKey]}.webp?v=20261228v46" x="${(x-tw/2).toFixed(1)}" y="${(y-th/2).toFixed(1)}" width="${tw.toFixed(1)}" height="${th.toFixed(1)}" preserveAspectRatio="none"></image>`;
     const icon=c.owner==='special'
       ?ICONS.svg(c.copiedSpecial||c.special,{x:(x-tw/2).toFixed(1),y:(y-th/2).toFixed(1),
         width:tw.toFixed(1),height:th.toFixed(1),className:'board-special-icon',faction:c.specialOwner}):'';
-    const legal=selected&&c.owner===null?' legal':'';
+    const legal=selCard&&c.owner===null?' legal':'';
+    const target=isTarget(c)?' effect-target':'';
     const last=state.lastMove&&state.lastMove.q===c.q&&state.lastMove.r===c.r;
-    return `<g class="hex ${cls}${legal}${last?' last':''}" data-q="${c.q}" data-r="${c.r}">
+    return `<g class="hex ${cls}${legal}${target}${last?' last':''}" data-q="${c.q}" data-r="${c.r}">
       <polygon class="cell-hit" points="${hexPoints(x,y,size-1)}"></polygon>${tile}
       ${c.owner==='sealed'?`<polygon class="sealed-veil" points="${hexPoints(x,y,size*0.97)}"></polygon>`:''}
       ${legal?`<polygon class="legal-ring" points="${hexPoints(x,y,size*0.94)}"></polygon>`:''}
+      ${target?`<polygon class="target-ring" points="${hexPoints(x,y,size*0.88)}"></polygon>`:''}
       ${last?`<polygon class="last-ring" points="${hexPoints(x,y,size*0.86)}"></polygon><circle class="last-dot" cx="${(x+size*0.5).toFixed(1)}" cy="${(y-size*0.6).toFixed(1)}" r="${(size*0.11).toFixed(1)}"></circle>`:''}
       ${icon}${label!==null&&label!==''?`<text x="${x}" y="${y}" style="font-size:${(size*0.66).toFixed(1)}px;stroke-width:${(size*0.048).toFixed(2)}px">${label}</text>`:''}
       ${c.locked?ICONS.svg('lock',{x:(x+size*0.34).toFixed(1),y:(y-size*0.86).toFixed(1),width:(size*0.44).toFixed(1),height:(size*0.5).toFixed(1),className:'board-lock-icon'}):''}
