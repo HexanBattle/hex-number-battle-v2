@@ -106,11 +106,13 @@ body:not([data-view="home"]) .sign{display:none!important}
 .copy-choice{display:flex;align-items:center;gap:10px;justify-content:center}
 .copy-choice .special-icon{width:36px;height:36px;margin:0}
 
-.lang-globe{position:absolute;left:1262px;top:42px;width:136px;height:136px;border-radius:50%;
+/* Sized/placed to clear the online-count text below (top:162px):
+   globe bottom = 134px, ~28px gap. Baked gear erased from lobby.webp. */
+.lang-globe{position:absolute;left:1278px;top:30px;width:104px;height:104px;border-radius:50%;
   background:radial-gradient(circle at 50% 42%,rgba(14,42,74,.97),rgba(5,12,28,.97) 72%);
   border:3px solid rgba(125,211,252,.85);box-shadow:0 0 22px rgba(0,168,255,.65),inset 0 0 18px rgba(0,168,255,.35);
   display:flex;align-items:center;justify-content:center;pointer-events:none}
-.lang-globe svg{width:82px;height:82px;filter:drop-shadow(0 0 6px rgba(125,211,252,.9))}
+.lang-globe svg{width:64px;height:64px;filter:drop-shadow(0 0 6px rgba(125,211,252,.9))}
 
 /* Bottom nav matches lobby art on every page (2026-12-28):
    metallic top trim, dividers, pale-blue icons, gold active cell. */
