@@ -1926,23 +1926,31 @@ async function main(){
     const i18nJs=fs.readFileSync(path.join(__dirname,'public/i18n.js'),'utf8');
     const indexHtml2=fs.readFileSync(path.join(__dirname,'public/index.html'),'utf8');
     const skin2b=fs.readFileSync(path.join(__dirname,'public/skin2.css'),'utf8');
-    const tutKeys=['tutTitle','tutFree','tutSkip','tutNext','tutPick','tutPlace','tutFlip','tutKeep','tutBombPick','tutBombPlace','tutBombDone','tutFillPick','tutFillPlace','tutOpp','tutLastPick','tutLastPlace','tutDone','tutWrongCard','tutWrongCell','tutPickPhase','tutPlacePhase','tutTapHere','tutTapCell','tutSelected','tutPlayAI','tutPlayRoom','tutBackHelp'];
+    const tutKeys=['tutTitle','tutFree','tutSkip','tutNext','tutPick','tutPlace','tutFlip','tutOpp4','tutOpp4Done','tutBombPick','tutBombPlace','tutBombDone','tutOpp7','tutOpp7Done','tutFillPick','tutFillPlace','tutFillFlip','tutOpp6','tutOpp6Done','tutLastPick','tutLastPlace','tutDone','tutWrongCard','tutWrongCell','tutWaitOpp','tutPickPhase','tutPlacePhase','tutTapHere','tutTapCell','tutOppCell','tutSelected','tutPlayAI','tutPlayRoom','tutAgain','tutBackHelp'];
     for(const k of tutKeys)
       assert.strictEqual((i18nJs.match(new RegExp('"'+k+'":','g'))||[]).length,13,'tutorial key '+k+' in 13 languages');
-    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v50'),'tutorial banner + v48 cache');
+    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v52')&&indexHtml2.includes('id="tutProgFill"'),'tutorial banner + progress + v52 cache');
     assert.ok(appJs.includes("if($('rTutorialBtn'))$('rTutorialBtn').onclick=()=>startTutorial();"),'tutorial button starts tutorial');
     const tutCode=appJs.slice(appJs.indexOf('// ---- Interactive tutorial'),appJs.indexOf('function copyNeighbours'));
     assert.ok(!tutCode.includes('api('),'tutorial never calls server (no energy/record/XP/tokens)');
     assert.ok(tutCode.includes("exitTutorial('help')")&&tutCode.includes('tutWrongCard')&&tutCode.includes('tutWrongCell'),'skip/exit + gentle wrong-tap hints');
     assert.ok(skin2b.includes('.tut-glow-card')&&skin2b.includes('.hex .tut-ring'),'glow card + cell styles');
-    // Scripted arithmetic: 17/25 -> 5 flips 3 -> 25/22 -> bomb greys 6,5,8
-    // -> 19/9 -> 10 -> 29/9 -> opp 6 flips blue 5 -> 24/20 -> 2 -> 26/20.
-    assert.ok(tutCode.includes('scores:{blue:17,red:25}')&&tutCode.includes('24/20')&&tutCode.includes('26/20'),'tutorial scripted scores');
+    // Alternating turns: 13/17 -> 5 flips 3 -> 21/14 -> opp 4 flips blue 3
+    // -> 18/21 -> bomb greys 6+5 -> 12/16 -> opp 7 -> 12/23 -> 10 flips
+    // red 4+3 -> 29/16 -> opp 6 flips blue 4 -> 25/26 -> 2 fills -> 27/26.
+    assert.ok(tutCode.includes('scores:{blue:13,red:17}')&&tutCode.includes('27/26'),'tutorial scripted scores');
+    assert.strictEqual((tutCode.match(/auto:\{cell:/g)||[]).length,3,'opponent auto moves x3 (4/7/6)');
+    assert.ok(tutCode.includes('tutScheduleAuto')&&tutCode.includes('tutWaitOpp'),'opponent turns scheduled + wait hint');
+    assert.ok(skin2b.includes('.tut-banner{height:132px')&&skin2b.includes('.tut-actions.tut-okonly{flex:0 0 auto}')&&skin2b.includes('width:76px;min-width:76px;height:36px'),'fixed-height banner, OK inline last line 76x36');
+    assert.ok(skin2b.includes('.tut-progress')&&skin2b.includes('.hex .tut-ring.opp'),'progress bar + opponent red frame');
     assert.ok(tutCode.includes("t(st.key,{blue:state.scores.blue,red:state.scores.red})"),'tutorial done text uses live scores');
     assert.strictEqual((i18nJs.match(/"tutDone": "[^"]*\{blue\}[^"]*\{red\}/g)||[]).length,13,'tutDone placeholders 13 languages');
-    assert.ok(skin2b.includes('grid-template-columns:minmax(0,1fr) auto')&&skin2b.includes('grid-row:1/span 2'),'tutorial banner head grid no overlap');
+    assert.ok(skin2b.includes('.tut-head{display:flex;align-items:center;gap:8px}'),'tutorial banner head flex no overlap');
     assert.strictEqual((indexHtml2.match(/class="online-slot"/g)||[]).length,3,'online slot inside top-right box x3');
     assert.ok(indexHtml2.includes('left:1188px;top:162px;width:248px'),'online slot position/width');
+    assert.ok(tutCode.includes("window.hexGoSetup('ai')")&&tutCode.includes("window.hexGoSetup('room')")&&tutCode.includes("mk(t('tutAgain'),()=>startTutorial(),'tut-third')"),'tutorial done buttons go to AI/room setup, replay restarts');
+    const flowJs=fs.readFileSync(path.join(__dirname,'public/flow.js'),'utf8');
+    assert.ok(flowJs.includes('window.hexGoSetup=')&&flowJs.includes('setup=true;sync()'),'hexGoSetup opens setup page');
     console.log('interactive tutorial ok');
   }
 
