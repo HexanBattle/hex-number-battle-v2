@@ -99,7 +99,7 @@ q('#fLobby .st').forEach(st=>st.insertAdjacentHTML('beforeend',
 function layout(){
   // 設計圖係 1449x2576 (9:16)，手機通常更高：唔好上下留黑邊。
   // 闊度最多裁 10% 兩邊，中段再輕微拉高填滿剩餘高度，熱區同圖一齊變形所以仍然對位。
-  const w=Math.min(innerWidth,document.documentElement.clientWidth||innerWidth,480); const probe=document.createElement('div');probe.style.cssText='position:fixed;height:100svh;width:0;visibility:hidden';document.body.appendChild(probe);const h=Math.min(probe.offsetHeight||innerHeight,document.documentElement.clientHeight||innerHeight,innerHeight);probe.remove(); // svh stable + never taller than the fixed screen (no top crop)
+  const w=Math.max(280,Math.min(innerWidth||480,document.documentElement.clientWidth||innerWidth||480,480)); const probe=document.createElement('div');probe.style.cssText='position:fixed;height:100svh;width:0;visibility:hidden';document.body.appendChild(probe);const h=Math.min(probe.offsetHeight||innerHeight,document.documentElement.clientHeight||innerHeight,innerHeight);probe.remove(); // svh stable + never taller than the fixed screen (no top crop)
   const s=Math.min(h/2576,(w/1449)*1.1), left=(w-1449*s)/2;
   const topH=300*s, botH=(2576-2310)*s;
   q('.part:not(.setup-part)').forEach(p=>{
@@ -139,11 +139,11 @@ function mark(){
     b.classList.toggle('dim',!on&&(v==='medium'||v==='random'));
     b.setAttribute('aria-pressed',String(on));
   });
-  const u=currentUser||{};
+  const u=(typeof currentUser!=='undefined'&&currentUser)||{};
   set('vLv',u.level??1); set('vCoin',(u.tokens??300).toLocaleString()); set('vEn',(u.energy??5)+'/5');
   set('vMax',flowText('max',{n:({short:3,medium:6,long:8})[$('size').value]}));
   $('joinRow').hidden=!setup||mode!=='room'||document.body.dataset.view!=='home'||document.body.classList.contains('in-game')||document.body.classList.contains('in-tutorial');
-  q('#fLobby .st i').forEach(e=>{ const n=String(friendsData.onlineCount||0); if(e.textContent!==n) e.textContent=n; });
+  q('#fLobby .st i').forEach(e=>{ const n=String((typeof friendsData!=='undefined'&&friendsData.onlineCount)||0); if(e.textContent!==n) e.textContent=n; });
   q('[data-flow="full"]').forEach(e=>{e.style.visibility=(u.energy??5)<5?'hidden':'';});
 }
 function toast(m){ $('fToast').textContent=m; $('fToast').hidden=false; setTimeout(()=>$('fToast').hidden=true,3500); }
@@ -176,7 +176,7 @@ document.addEventListener('click',e=>{
   sync();
 });
 window.confirmFriendRemove=id=>new Promise(done=>{
-  const d=$('fDel'), f=(friendsData.friends||[]).find(x=>String(x.id)===id);
+  const d=$('fDel'), f=((typeof friendsData!=='undefined'&&friendsData.friends)||[]).find(x=>String(x.id)===id);
   d.querySelector('p').textContent=flowText('deleteAsk',{name:f?f.name:''});
   const end=ok=>{ d.close(); done(ok); };
   d.querySelectorAll('button').forEach(b=>b.onclick=()=>end(b.value==='yes'));
@@ -184,5 +184,9 @@ window.confirmFriendRemove=id=>new Promise(done=>{
   d.showModal();
 });
 $('size').value='medium';
-addEventListener('resize',layout); addEventListener('hex-lang-change',applyFlowLang); applyFlowLang(); layout(); sync(); setInterval(()=>{if(flowLang!==(window.I18N?.lang||'')){flowLang=window.I18N?.lang||'';applyFlowLang();}sync();},250);
+addEventListener('resize',()=>{try{layout();}catch(e){}}); addEventListener('hex-lang-change',()=>{try{applyFlowLang();}catch(e){}});
+try{applyFlowLang();}catch(e){try{localStorage.removeItem('hexLang');window.I18N&&window.I18N.setLanguage('zh-HK');applyFlowLang();}catch(_){}}
+try{layout();sync();}catch(e){}
+window.__hexFlowReady=true;
+setInterval(()=>{try{if(flowLang!==(window.I18N?.lang||'')){flowLang=window.I18N?.lang||'';applyFlowLang();}sync();}catch(e){}},250);
 })();

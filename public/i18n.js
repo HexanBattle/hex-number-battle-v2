@@ -175,7 +175,7 @@ function buildLangPicker(){
       const check=document.createElement('span');
       check.className='lang-option-check';check.setAttribute('aria-hidden','true');
       btn.appendChild(name);btn.appendChild(check);
-      btn.addEventListener('click',()=>{setLanguage(lang.code);closeLangPicker();});
+      btn.addEventListener('click',()=>{try{setLanguage(lang.code);}catch(e){try{setLanguage('zh-HK');}catch(_){}}finally{closeLangPicker();}});
       list.appendChild(btn);
     });
   }
@@ -194,7 +194,11 @@ function setLanguage(code,opts){
   if(typeof document!=='undefined'){
     document.documentElement.lang=code;
     document.title=translate('title')+'《Hexa Clash》';
-    i18nApply(document);
+    try{i18nApply(document);}catch(e){
+      // Corrupt/partial language state must never brick entry: fall back.
+      if(code!=='zh-HK')return setLanguage('zh-HK',opts);
+      try{localStorage.removeItem('hexLang');}catch(_){}
+    }
   }
   if(!opts||opts.persist!==false){
     try{localStorage.setItem('hexLang',code);}catch(e){}
@@ -206,8 +210,11 @@ function setLanguage(code,opts){
 function i18nInit(){
   let saved=null;
   try{saved=localStorage.getItem('hexLang');}catch(e){}
-  setLanguage(saved&&I18N_DICT[saved]?saved:i18nDetect(),{persist:!!saved});
-  buildLangPicker();
+  const valid=saved&&I18N_DICT[saved];
+  if(saved&&!valid){try{localStorage.removeItem('hexLang');}catch(e){}}
+  try{setLanguage(valid?saved:i18nDetect(),{persist:true});}
+  catch(e){try{localStorage.removeItem('hexLang');}catch(_){} setLanguage('zh-HK');}
+  try{buildLangPicker();}catch(e){}
 }
 const I18N={langs:I18N_LANGS,dict:I18N_DICT,story:I18N_STORY,t:translate,setLanguage,
   apply:i18nApply,detect:i18nDetect,init:i18nInit,openLangPicker,closeLangPicker,storyDiagram,
