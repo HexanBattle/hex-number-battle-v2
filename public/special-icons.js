@@ -1,23 +1,22 @@
 'use strict';
 /* Hexa Clash 2.0 special-card icons.
    Reference style: one detailed game icon per card, each with its own
-   colour and glow inside a hex tile. These are hand-drawn inline SVG
-   (no emoji, no external assets) so they stay crisp at hand/board size.
+   colour and glow inside a hex tile. These are cropped designer badge assets (public/img/special/*.webp, no emoji).
    In-game tiles keep the faction (blue/red) border; only the icon and
    its glow carry the card's own colour. */
 (function(root){
   const META={
     lock:   {color:'#7dd3fc',deep:'#0369a1',label:'Lock'},
     bomb:   {color:'#ff4d4d',deep:'#991b1b',label:'Bomb'},
-    reverse:{color:'#38bdf8',deep:'#075985',label:'Reverse'},
-    seal:   {color:'#cbd5e1',deep:'#475569',label:'Seal'},
+    reverse:{color:'#a855f7',deep:'#581c87',label:'Reverse'},
+    seal:   {color:'#94a3b8',deep:'#475569',label:'Seal'},
     boost:  {color:'#4ade80',deep:'#166534',label:'Boost'},
-    weaken: {color:'#fb7185',deep:'#9f1239',label:'Weaken'},
-    wild:   {color:'#e879f9',deep:'#86198f',label:'Wild'},
-    extra:  {color:'#fbbf24',deep:'#92400e',label:'Combo'},
-    swap:   {color:'#67e8f9',deep:'#155e75',label:'Swap'},
-    copy:   {color:'#93c5fd',deep:'#1d4ed8',label:'Copy'},
-    repair: {color:'#5eead4',deep:'#0f766e',label:'Repair'}
+    weaken: {color:'#c084fc',deep:'#6b21a8',label:'Weaken'},
+    wild:   {color:'#facc15',deep:'#854d0e',label:'Wild'},
+    extra:  {color:'#f59e0b',deep:'#92400e',label:'Combo'},
+    swap:   {color:'#f472b6',deep:'#155e75',label:'Steal'},
+    copy:   {color:'#22d3ee',deep:'#155e75',label:'Copy'},
+    repair: {color:'#2dd4bf',deep:'#0f766e',label:'Repair'}
   };
   let uid=0;
   // Icon artwork in a 64x64 box. `g` = gradient id, `c` = main colour.
@@ -63,20 +62,25 @@
   };
   function svg(id,opts){
     opts=opts||{};
-    const m=META[id]||META.wild, art=ART[id]||ART.wild;
-    const g='spg'+(++uid);
+    const m=META[id]||META.wild;
     const attrs=[
       opts.x!=null?`x="${opts.x}"`:'',
       opts.y!=null?`y="${opts.y}"`:'',
       opts.width!=null?`width="${opts.width}"`:'',
       opts.height!=null?`height="${opts.height}"`:'',
       opts.className?`class="${opts.className}"`:'',
-      `style="filter:drop-shadow(0 0 5px ${m.color}) drop-shadow(0 0 12px ${m.color}66)"`
+      `style="filter:drop-shadow(0 0 5px ${opts.faction?(opts.faction==='red'?'#fb7185':'#38bdf8'):m.color}) drop-shadow(0 0 12px ${opts.faction?(opts.faction==='red'?'#fb718566':'#38bdf866'):m.color+'66'})"`
     ].filter(Boolean).join(' ');
-    return `<svg ${attrs} viewBox="0 0 64 64" role="img" aria-label="${m.label}" data-special-icon="${id}">`+
-      `<defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1">`+
-      `<stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="${m.color}"/>`+
-      `<stop offset="1" stop-color="${m.deep}"/></linearGradient></defs>${art(g,m.color)}</svg>`;
+    // Cropped designer badge. Collection keeps its own frame colour;
+    // in battle use the variant whose ORIGINAL bevelled frame itself is
+    // recoloured to the faction colour matching number tiles
+    // (blue #38bdf8 / red #fb7185) — no extra outline drawn over it.
+    const file=opts.faction?`${id}-${opts.faction}`:id;
+    // Crop the badge's transparent margin (content bbox 16,14-248,276 of
+    // 264x289) so the badge fills the whole pointy-top cell, exactly the
+    // same size as a score tile (viewBox ratio sqrt(3):2).
+    return `<svg ${attrs} viewBox="0 0 55.4 64" role="img" aria-label="${m.label}" data-special-icon="${id}">`+
+      `<image href="/img/special/${file}.webp?v=20261228v43" x="-3.82" y="-3.42" width="63.04" height="70.59" preserveAspectRatio="none"/></svg>`;
   }
   const api={META,svg,ids:Object.keys(META)};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;

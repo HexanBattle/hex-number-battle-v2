@@ -2741,13 +2741,14 @@ const server = http.createServer(async (req,res)=>{
         const acct=playerAccount(b);
         if (!spendEnergy(acct)) return send(res,402,{error:'out_of_energy',account:publicAccount(acct)});
         room.players.red={name:acct.name,accountId:acct.id,token:uid()};
-        // Fair pool: lower of the two players' levels; offer-unlocked
-        // specials only if both have them. Game has not started (waiting),
+        // Pool follows the HIGHER of the two players' levels (max Lv10);
+        // offer-unlocked specials from either player join the pool (union),
+        // so both decks stay identical. Game has not started (waiting),
         // so rebuild board/decks now with the agreed pool.
         const joinerLevel=levelFromXp(acct.xp);
-        room.poolLevel=Math.min(room.creatorLevel||room.game.level,joinerLevel);
-        room.poolUnlocked=(room.creatorUnlocked||[]).filter(id=>
-          (acct.unlockedSpecials||[]).includes(id));
+        room.poolLevel=Math.min(10,Math.max(room.creatorLevel||room.game.level,joinerLevel));
+        room.poolUnlocked=[...new Set([...(room.creatorUnlocked||[]),
+          ...(acct.unlockedSpecials||[])])];
         room.game=newGame({sizeKey:room.game.sizeKey,
           specialMode:room.game.specialMode,level:room.poolLevel,
           firstPlayer:room.game.firstPlayer,unlockedSpecials:room.poolUnlocked});
@@ -2837,9 +2838,9 @@ const server = http.createServer(async (req,res)=>{
         }
         room.players.red={name:acct.name,accountId:acct.id,token:uid()};
         const joinerLevel=levelFromXp(acct.xp);
-        room.poolLevel=Math.min(room.creatorLevel||room.game.level,joinerLevel);
-        room.poolUnlocked=(room.creatorUnlocked||[]).filter(id=>
-          (acct.unlockedSpecials||[]).includes(id));
+        room.poolLevel=Math.min(10,Math.max(room.creatorLevel||room.game.level,joinerLevel));
+        room.poolUnlocked=[...new Set([...(room.creatorUnlocked||[]),
+          ...(acct.unlockedSpecials||[])])];
         room.game=newGame({sizeKey:room.game.sizeKey,
           specialMode:room.game.specialMode,level:room.poolLevel,
           firstPlayer:room.game.firstPlayer,unlockedSpecials:room.poolUnlocked});
