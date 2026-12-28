@@ -354,3 +354,22 @@ html[lang="vi"] .tut-banner p{line-height:1.7}
 .tut-shake{animation:tutShake .35s ease}
 @keyframes tutShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 @media(max-width:430px){.tut-banner{margin:6px 4px;padding:9px 10px}.tut-banner p{font-size:15px}.tut-btn{font-size:14px}}
+
+/* Tutorial confirmed design (2026-12-28): gold frame target, dim others,
+   selected card stays raised with blue frame, compact banner, OK bottom-right.
+   Hand cards keep real-battle 68x78, gap 8 (style.css .hand). */
+.tut-banner{padding:8px 10px}
+.tut-head b{font-size:14px}.tut-head span{display:inline;margin-left:8px}
+.tut-banner p{margin:6px 0 2px;font-size:15px;line-height:1.45}
+.tut-actions{justify-content:flex-end;margin-top:4px}
+.tut-btn.tut-ok{flex:0 0 auto;min-width:76px;min-height:38px;padding:6px 18px;margin-left:auto}
+.hand .card{position:relative;overflow:visible}
+.hand .card.tut-dim{opacity:.38;filter:grayscale(.6) brightness(.7)}
+.hand .card.tut-glow-card{outline:4px solid #ffd15c;outline-offset:2px;border-radius:10px;transform:translateY(-6px) scale(1.06);animation:tutCardGlow 1s ease-in-out infinite}
+.hand .card.tut-selected{outline:4px solid #38bdf8;outline-offset:2px;border-radius:10px;transform:translateY(-12px) scale(1.06);filter:brightness(1.15) drop-shadow(0 0 12px rgba(56,189,248,.95));opacity:1}
+.tut-tap-label,.tut-selected-label{position:absolute;left:50%;top:-30px;transform:translateX(-50%);white-space:nowrap;font-size:13px;font-weight:900;padding:2px 8px;border-radius:999px;pointer-events:none;z-index:5}
+.tut-tap-label{background:#ffd15c;color:#201503;animation:tutBob .8s ease-in-out infinite}
+.tut-selected-label{background:#0ea5e9;color:#fff}
+@keyframes tutBob{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(4px)}}
+.hex .tut-ring{stroke-width:7}
+.tut-cell-label{fill:#ffd15c;font-size:17px;font-weight:900;paint-order:stroke;stroke:#201503;stroke-width:4px;pointer-events:none}
