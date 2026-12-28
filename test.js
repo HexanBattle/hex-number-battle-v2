@@ -1929,7 +1929,7 @@ async function main(){
     const tutKeys=['tutTitle','tutFree','tutSkip','tutNext','tutPick','tutPlace','tutFlip','tutOpp4','tutOpp4Done','tutBombPick','tutBombPlace','tutBombDone','tutOpp7','tutOpp7Done','tutFillPick','tutFillPlace','tutFillFlip','tutOpp6','tutOpp6Done','tutLastPick','tutLastPlace','tutDone','tutWrongCard','tutWrongCell','tutWaitOpp','tutPickPhase','tutPlacePhase','tutTapHere','tutTapCell','tutOppCell','tutSelected','tutPlayAI','tutPlayRoom','tutAgain','tutBackHelp'];
     for(const k of tutKeys)
       assert.strictEqual((i18nJs.match(new RegExp('"'+k+'":','g'))||[]).length,13,'tutorial key '+k+' in 13 languages');
-    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v52')&&indexHtml2.includes('id="tutProgFill"'),'tutorial banner + progress + v52 cache');
+    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v53')&&indexHtml2.includes('id="tutProgFill"'),'tutorial banner + progress + v52 cache');
     assert.ok(appJs.includes("if($('rTutorialBtn'))$('rTutorialBtn').onclick=()=>startTutorial();"),'tutorial button starts tutorial');
     const tutCode=appJs.slice(appJs.indexOf('// ---- Interactive tutorial'),appJs.indexOf('function copyNeighbours'));
     assert.ok(!tutCode.includes('api('),'tutorial never calls server (no energy/record/XP/tokens)');
@@ -1941,7 +1941,7 @@ async function main(){
     assert.ok(tutCode.includes('scores:{blue:13,red:17}')&&tutCode.includes('27/26'),'tutorial scripted scores');
     assert.strictEqual((tutCode.match(/auto:\{cell:/g)||[]).length,3,'opponent auto moves x3 (4/7/6)');
     assert.ok(tutCode.includes('tutScheduleAuto')&&tutCode.includes('tutWaitOpp'),'opponent turns scheduled + wait hint');
-    assert.ok(skin2b.includes('.tut-banner{height:132px')&&skin2b.includes('.tut-actions.tut-okonly{flex:0 0 auto}')&&skin2b.includes('width:76px;min-width:76px;height:36px'),'fixed-height banner, OK inline last line 76x36');
+    assert.ok(skin2b.includes('.tut-banner{height:118px')&&skin2b.includes('.tut-actions.tut-okonly{flex:0 0 auto}')&&skin2b.includes('width:76px;min-width:76px;height:36px'),'fixed-height banner, OK inline last line 76x36');
     assert.ok(skin2b.includes('.tut-progress')&&skin2b.includes('.hex .tut-ring.opp'),'progress bar + opponent red frame');
     assert.ok(tutCode.includes("t(st.key,{blue:state.scores.blue,red:state.scores.red})"),'tutorial done text uses live scores');
     assert.strictEqual((i18nJs.match(/"tutDone": "[^"]*\{blue\}[^"]*\{red\}/g)||[]).length,13,'tutDone placeholders 13 languages');
@@ -1951,6 +1951,8 @@ async function main(){
     assert.ok(tutCode.includes("window.hexGoSetup('ai')")&&tutCode.includes("window.hexGoSetup('room')")&&tutCode.includes("mk(t('tutAgain'),()=>startTutorial(),'tut-third')"),'tutorial done buttons go to AI/room setup, replay restarts');
     const flowJs=fs.readFileSync(path.join(__dirname,'public/flow.js'),'utf8');
     assert.ok(flowJs.includes('window.hexGoSetup=')&&flowJs.includes('setup=true;sync()'),'hexGoSetup opens setup page');
+    assert.ok(skin2b.includes('.hand .card.tut-glow-card,.hand .card.tut-selected{clip-path:none!important'),'tutorial target card clip removed so gold frame+label show on number 5');
+    assert.ok(appJs.includes("classList.toggle('tut-hide',!!tutorial)"),'duplicate room/turn line hidden in tutorial');
     console.log('interactive tutorial ok');
   }
 
