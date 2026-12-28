@@ -80,7 +80,7 @@
     // 264x289) so the badge fills the whole pointy-top cell, exactly the
     // same size as a score tile (viewBox ratio sqrt(3):2).
     return `<svg ${attrs} viewBox="0 0 55.4 64" role="img" aria-label="${m.label}" data-special-icon="${id}">`+
-      `<image href="/img/special/${file}.webp?v=20261228v43" x="-3.82" y="-3.42" width="63.04" height="70.59" preserveAspectRatio="none"/></svg>`;
+      `<image href="/img/special/${file}.webp?v=20261228v46" x="-3.82" y="-3.42" width="63.04" height="70.59" preserveAspectRatio="none"/></svg>`;
   }
   const api={META,svg,ids:Object.keys(META)};
   if(typeof module!=='undefined'&&module.exports)module.exports=api;
