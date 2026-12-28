@@ -273,7 +273,7 @@ body{padding-bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 10px)}
 .rules .rflip-badge,.rkeep-badge{transition:opacity .3s}
 .rules .rkeep-tile.keep-pulse{animation:rkp .45s ease-in-out}
 @keyframes rkp{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
-.rules .rscore{position:relative;width:100%;aspect-ratio:1179/312;background:url(/img/score-frame.webp?v=20261228v46) center/100% 100% no-repeat;margin-bottom:4px}
+.rules .rscore{position:relative;width:100%;aspect-ratio:1179/312;background:url(/img/score-frame.webp?v=20261228v47) center/100% 100% no-repeat;margin-bottom:4px}
 .rules .rscore-side{position:absolute;top:19%;width:22.05%;height:62%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:1px;min-width:0;overflow:visible;text-align:center}
 .rules .blue-side{left:21.2%}.rules .red-side{left:56.75%}
 .rules .rscore-name{width:100%;text-align:center;font-weight:700;font-size:clamp(8px,2.8cqi,11px);line-height:1.3;color:#e8f6ff;white-space:nowrap;overflow:visible;max-width:none}
@@ -292,7 +292,6 @@ body{padding-bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 10px)}
 .rules .rscore-empty.gone{opacity:0}
 .rules .rscore-num.score-pop{animation:rScorePop .55s ease}
 @keyframes rScorePop{0%{transform:scale(1)}40%{transform:scale(1.22)}100%{transform:scale(1)}}
-.rules .rreplay{position:absolute;right:8px;bottom:8px;background:linear-gradient(180deg,#28517d,#173454);border:1px solid #639ed4;color:#e0f2fe;border-radius:7px;padding:4px 9px;font-weight:700;cursor:pointer;font:inherit;font-size:12px}
 .rules .rbarwrap{width:100%;display:grid;gap:16px}
 .rules .rbarlab{display:flex;justify-content:space-between;gap:8px;font-weight:800;font-size:13px;margin-bottom:6px;color:#e2e8f0}
 .rules .rtrack{height:13px;border-radius:999px;background:#071220;border:1px solid #2a4a6e;padding:1px}
@@ -329,10 +328,29 @@ html[lang="vi"] .rules .rcard p{line-height:1.6}
    visible, so tall th/vi glyphs are not clipped) — a taller line-height
    shifted the label baseline off the icons. */
 .rules .rscore-win{font-size:clamp(9px,3cqi,12px)}
-html[lang="de"] .rules .rreplay,html[lang="th"] .rules .rreplay{font-size:11px}
 
 /* Reveal button A (2026-12-28): one-line labelled chip, same 44px height
    as the menu button beside it. */
 .actions .reveal-chip{height:44px;display:inline-flex;align-items:center;gap:6px;
   font-size:14px;max-width:calc(100vw - 76px);overflow:hidden;text-overflow:ellipsis}
 .actions .menu-action{height:44px}
+
+/* Interactive tutorial banner + glow targets (2026-12-28). */
+.tut-banner{position:relative;z-index:3;margin:8px auto;max-width:560px;padding:10px 12px;border:1px solid rgba(255,209,92,.75);border-radius:14px;background:linear-gradient(180deg,rgba(12,27,46,.96),rgba(15,34,56,.96));box-shadow:0 0 18px rgba(255,209,92,.25);color:#e2e8f0}
+.tut-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tut-head b{color:#ffd15c;font-size:16px}
+.tut-head span{color:#9fbcd8;font-size:12px;flex:1;min-width:0}
+.tut-head button{margin-left:auto;background:transparent;border:1px solid #2a4a6e;color:#cbd5e1;border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;min-height:36px}
+.tut-banner p{margin:8px 0 4px;font-size:16px;line-height:1.55;overflow-wrap:break-word}
+html[lang="th"] .tut-banner p{line-height:1.8}
+html[lang="vi"] .tut-banner p{line-height:1.7}
+.tut-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.tut-actions:empty{display:none}
+.tut-btn{flex:1 1 auto;min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid #2a4a6e;background:#0f2238;color:#e2e8f0;font-size:15px;cursor:pointer;overflow-wrap:break-word}
+.tut-btn.primary{background:linear-gradient(180deg,#ffe08a,#e8b93e);color:#201503;font-weight:800;border-color:#ffd15c}
+.hand .card.tut-glow-card{animation:tutCardGlow 1s ease-in-out infinite;position:relative;z-index:2}
+@keyframes tutCardGlow{0%,100%{filter:drop-shadow(0 0 4px rgba(255,209,92,.7))}50%{filter:drop-shadow(0 0 16px rgba(255,209,92,1))}}
+.hex .tut-ring{fill:rgba(255,209,92,.18);stroke:#ffd15c;stroke-width:5;stroke-linejoin:round;filter:drop-shadow(0 0 9px rgba(255,209,92,1));pointer-events:none;animation:legalPulse 1s ease-in-out infinite}
+.tut-shake{animation:tutShake .35s ease}
+@keyframes tutShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+@media(max-width:430px){.tut-banner{margin:6px 4px;padding:9px 10px}.tut-banner p{font-size:15px}.tut-btn{font-size:14px}}
