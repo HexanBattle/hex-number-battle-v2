@@ -63,7 +63,7 @@ function applyFlowLang(){
     e.style.fontSize=e.dataset.baseSize+'px';
     const limit=e.clientWidth||parseFloat(e.style.width)||400;
     let size=+e.dataset.baseSize, guard=0;
-    const isMode=!!e.querySelector('[data-flow="room"],[data-flow="ai"],[data-flow="local"]');
+    const isMode=!!e.querySelector('[data-flow="room"],[data-flow="ai"],[data-flow="local"]')||e.classList.contains('online-slot');
     const textWidth=()=>{
       if(!isMode)return e.scrollWidth;
       const cs=getComputedStyle(e);

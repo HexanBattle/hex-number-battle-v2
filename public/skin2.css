@@ -337,11 +337,11 @@ html[lang="vi"] .rules .rcard p{line-height:1.6}
 
 /* Interactive tutorial banner + glow targets (2026-12-28). */
 .tut-banner{position:relative;z-index:3;margin:8px auto;max-width:560px;padding:10px 12px;border:1px solid rgba(255,209,92,.75);border-radius:14px;background:linear-gradient(180deg,rgba(12,27,46,.96),rgba(15,34,56,.96));box-shadow:0 0 18px rgba(255,209,92,.25);color:#e2e8f0}
-.tut-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.tut-head b{color:#ffd15c;font-size:16px}
-.tut-head span{color:#9fbcd8;font-size:12px;flex:1;min-width:0}
-.tut-head button{margin-left:auto;background:transparent;border:1px solid #2a4a6e;color:#cbd5e1;border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;min-height:36px}
-.tut-banner p{margin:8px 0 4px;font-size:16px;line-height:1.55;overflow-wrap:break-word}
+.tut-head{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:2px;align-items:center}
+.tut-head b{grid-column:1;grid-row:1;color:#ffd15c;font-size:16px;min-width:0;overflow-wrap:break-word}
+.tut-head span{grid-column:1;grid-row:2;color:#9fbcd8;font-size:12px;min-width:0;overflow-wrap:break-word}
+.tut-head button{grid-column:2;grid-row:1/span 2;align-self:center;white-space:nowrap;background:transparent;border:1px solid #2a4a6e;color:#cbd5e1;border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;min-height:36px}
+.tut-banner p{margin:12px 0 4px;font-size:16px;line-height:1.55;overflow-wrap:break-word}
 html[lang="th"] .tut-banner p{line-height:1.8}
 html[lang="vi"] .tut-banner p{line-height:1.7}
 .tut-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
