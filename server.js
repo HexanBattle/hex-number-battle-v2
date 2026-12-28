@@ -1366,7 +1366,7 @@ function genBoard(size, rng){
     const [nq,nr] = opts[Math.floor(rng()*opts.length)];
     cells.set(key(nq,nr), { q:nq, r:nr }); frontier.push([nq,nr]);
   }
-  return [...cells.values()].map(c=>({ ...c, owner:null, value:null, locked:false, special:null, specialOwner:null }));
+  return [...cells.values()].map(c=>({ ...c, owner:null, value:null, locked:false, special:null, specialOwner:null, prevOwner:null }));
 }
 function buildDecks(size, specialMode, level, rng, unlockedSpecials){
   const perPlayer = size/2;
@@ -1427,12 +1427,12 @@ function applySpecialEffect(g, color, cell, effect){
   const numbered = adj.filter(n=>n.owner==='blue'||n.owner==='red');
   switch(effect){
     case 'lock': numbered.forEach(n=>n.locked=true); break;
-    case 'bomb': numbered.filter(n=>!n.locked).forEach(n=>{n.owner='neutral';}); break;
+    case 'bomb': numbered.filter(n=>!n.locked).forEach(n=>{n.prevOwner=n.owner;n.owner='neutral';}); break;
     case 'reverse': numbered.filter(n=>!n.locked).forEach(n=>{n.owner=n.owner==='blue'?'red':'blue';}); break;
     case 'seal': adj.filter(n=>n.owner===null).forEach(n=>{n.owner='sealed';}); break;
     case 'boost': numbered.filter(n=>n.owner===color).forEach(n=>{n.value+=2;}); break;
     case 'weaken': numbered.filter(n=>n.owner===opp).forEach(n=>{n.value=Math.max(1,n.value-2);}); break;
-    case 'repair': adj.filter(n=>n.owner==='neutral').forEach(n=>{n.owner=color;}); break;
+    case 'repair': adj.filter(n=>n.owner==='neutral').forEach(n=>{n.owner=color;n.prevOwner=null;}); break;
     case 'wild': numbered.filter(n=>n.owner===opp&&!n.locked).forEach(n=>{n.owner=color;}); break;
     case 'extra': return true;
     case 'swap': {
