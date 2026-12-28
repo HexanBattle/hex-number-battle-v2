@@ -14,7 +14,7 @@ const FLOW_ROWS={
  local:['同機雙人','同機雙人','Same device','同じ端末で2人','같은 기기 2인','同机双人','2P local','2P local','2P local','2P lokal','2 คนเครื่องเดียว','2P cùng máy','2P lokal'],
  navHome:['主頁','首頁','Home','ホーム','홈','首页','Inicio','Início','Accueil','Start','หน้าแรก','Trang chủ','Beranda'],
  navProfile:['檔案','檔案','Profile','プロフィール','프로필','档案','Perfil','Perfil','Profil','Profil','โปรไฟล์','Hồ sơ','Profil'],
- navShop:['商店','商店','Shop','ショップ','상점','商店','Tienda','Loja','Boutique','Shop','ร้านค้า','Cửa hàng','Toko'],
+ navShop:['即將推出','即將推出','Coming soon','近日公開','곧 출시','即将推出','Próximamente','Em breve','Bientôt','Bald da','เร็ว ๆ นี้','Sắp ra mắt','Segera hadir'],
  navOffers:['優惠','優惠','Offers','特典','혜택','优惠','Ofertas','Ofertas','Offres','Angebote','ข้อเสนอ','Ưu đãi','Penawaran'],
  navHelp:['玩法','玩法','Help','遊び方','도움말','玩法','Ayuda','Ajuda','Aide','Hilfe','วิธีเล่น','Cách chơi','Bantuan'],
  setupA:['對局','對局','Match ','対戦','대전 ','对局','Partida ','Partida ','Partie ','Spiel ','การแข่ง','Trận đấu','Pertandingan '],
@@ -174,6 +174,10 @@ document.addEventListener('click',e=>{
   else if(a==='friends'){ nav('profile'); setTimeout(()=>$('friendsList')?.scrollIntoView(),100); }
   else nav(a);
   sync();
+  // Mode hotspots proxy-click hidden tabs; browser focus-scroll would
+  // pan the fixed lobby sideways (left blurred strip). Reset it.
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+  scrollTo(0,0);
 });
 window.confirmFriendRemove=id=>new Promise(done=>{
   const d=$('fDel'), f=((typeof friendsData!=='undefined'&&friendsData.friends)||[]).find(x=>String(x.id)===id);

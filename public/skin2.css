@@ -1,3 +1,7 @@
+/* Lock double-tap zoom (Man approved): manipulation keeps scrolling/taps, disables double-tap zoom. */
+html,body{overflow-x:clip;max-width:100%}
+.screen{left:0;width:100dvw;max-width:100dvw}
+html,body,button,a,input,select,textarea,label,[role="button"],svg{touch-action:manipulation}
 :root{--bg:#050a14;--panel:rgba(14,24,42,.88);--blu:#00a8ff;--rex:#ff2e43;--gold:#f5c542}
 body{background:radial-gradient(circle at 15% 30%,rgba(0,168,255,.25),transparent 40%),radial-gradient(circle at 85% 30%,rgba(255,46,67,.22),transparent 40%),#050a14!important}
 .sign h1{letter-spacing:.08em;text-shadow:0 0 18px rgba(0,168,255,.8)}
