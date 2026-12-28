@@ -132,13 +132,31 @@ body:not([data-view="home"]) .sign{display:none!important}
   box-shadow:inset 0 3px 0 var(--gold),inset 0 -18px 24px rgba(0,168,255,.25)!important}
 .bottomnav .navbtn.active .nav-icon{filter:drop-shadow(0 0 7px rgba(245,197,66,.75))}
 
-/* Plain number tiles (2026-12-28): no ice/lava texture, clear number,
-   faction border only. Bombed: grey centre, faded faction border. */
-.hex.blue polygon{fill:#0a1a33;stroke:#00a8ff;stroke-width:5;filter:drop-shadow(0 0 5px rgba(0,168,255,.75))}
-.hex.red polygon{fill:#2a0d16;stroke:#ff2e43;stroke-width:5;filter:drop-shadow(0 0 5px rgba(255,46,67,.75))}
-.hex.neutral polygon{fill:#3a4152;stroke:#6b7280;stroke-width:4;filter:none}
-.hex.neutral-blue polygon{fill:#39404f;stroke:rgba(0,168,255,.42)}
-.hex.neutral-red polygon{fill:#443a42;stroke:rgba(255,46,67,.42)}
-.hex.neutral text{fill:#c7ccd6}
-.hand .card.number-card{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 68 78' preserveAspectRatio='none'%3E%3Cpolygon points='34,3 65,21 65,57 34,75 3,57 3,21' fill='%230a1a33' stroke='%2300a8ff' stroke-width='5' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% 100% no-repeat;text-shadow:none;color:#fff}
-.hand .card.number-card.redturn{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 68 78' preserveAspectRatio='none'%3E%3Cpolygon points='34,3 65,21 65,57 34,75 3,57 3,21' fill='%232a0d16' stroke='%23ff2e43' stroke-width='5' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% 100% no-repeat}
+/* Plain number tiles: clear solid centre, faction border only.
+   Bombed: grey centre, faded faction border. */
+.hex.blue polygon{fill:#0a2a4a;stroke:#38bdf8;stroke-width:4;filter:drop-shadow(0 0 5px rgba(56,189,248,.7))}
+.hex.red polygon{fill:#3a0d18;stroke:#fb7185;stroke-width:4;filter:drop-shadow(0 0 5px rgba(251,113,133,.7))}
+.hex.blue text,.hex.red text{fill:#fff;stroke:none}
+.hex.neutral polygon{fill:#454b57;stroke:#6b7280;stroke-width:4;filter:none}
+.hex.neutral-blue polygon{fill:#454b57;stroke:rgba(96,165,250,.55)}
+.hex.neutral-red polygon{fill:#4a444b;stroke:rgba(248,113,113,.55)}
+.hex.neutral text{fill:#d1d5db;stroke:none}
+.hand .card.number-card{background:#0a2a4a;color:#fff;text-shadow:none}
+.hand .card.number-card.redturn{background:#3a0d18;color:#fff;text-shadow:none}
+
+.hex.legal polygon{stroke:#4ade80;stroke-width:4}
+
+/* Reference score frame (2026-12-28): cleaned designer frame asset,
+   dynamic name/score overlaid; no 攻/守 badges. */
+.scores{position:relative;display:block;aspect-ratio:1179/312;background:url(/img/score-frame.webp?v=20261228v14) center/100% 100% no-repeat;margin:4px -4px 2px}
+.score{position:absolute;top:24%;width:19%;height:58%;padding:0!important;background:transparent!important;clip-path:none!important;overflow:visible;align-items:flex-start!important;text-align:left}
+.score::before,.score::after{display:none!important}
+.score.blue{left:22.5%}.score.red{left:59.5%}
+.score span{font-size:clamp(11px,3.4vw,16px);font-weight:700;color:#e8f6ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.score.red span{color:#ffe9ec}
+.score b{font-size:clamp(28px,9vw,44px);line-height:1.05;font-weight:900}
+.score.blue b{color:#55c7ff;text-shadow:0 0 12px rgba(0,168,255,.8)}
+.score.red b{color:#ff5a6e;text-shadow:0 0 12px rgba(255,46,67,.8)}
+.scores .mid{position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);width:34%;text-align:center;z-index:2}
+.scores .mid #turnInfo{font-size:13px;color:#7ce0ff;text-shadow:0 1px 6px #000}
+.scores .mid .room-info{position:absolute;left:50%;top:-58px;transform:translateX(-50%);opacity:.85}
