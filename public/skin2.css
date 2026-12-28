@@ -114,23 +114,27 @@ body:not([data-view="home"]) .sign{display:none!important}
   display:flex;align-items:center;justify-content:center;pointer-events:none}
 .lang-globe svg{width:64px;height:64px;filter:drop-shadow(0 0 6px rgba(125,211,252,.9))}
 
-/* Bottom nav matches lobby art on every page (2026-12-28):
-   metallic top trim, dividers, pale-blue icons, gold active cell. */
-.bottomnav{padding:0!important;background:linear-gradient(180deg,#12263f,#071426 18%,#050d1c)!important;
-  border-top:2px solid #5b7fa6;box-shadow:0 -2px 0 rgba(245,197,66,.55),0 -10px 24px rgba(0,0,0,.55)}
-.bottomnav::before{content:"";position:absolute;left:0;right:0;top:-2px;height:2px;
-  background:linear-gradient(90deg,var(--gold) 0 18%,transparent 18% 82%,var(--gold) 82%)}
-.bottomnav .navbtn{position:relative;border-radius:0!important;background:transparent!important;
-  color:#a9c6e0!important;min-height:64px;padding:7px 2px calc(7px + env(safe-area-inset-bottom));
-  gap:3px;font-size:14px;font-weight:800;box-shadow:none!important}
-.bottomnav .navbtn+.navbtn{border-left:1px solid rgba(91,127,166,.45)}
-.bottomnav .nav-icon-wrap{display:flex;line-height:0}
-.bottomnav .nav-icon{width:27px;height:27px;fill:currentColor;
-  filter:drop-shadow(0 0 5px rgba(125,211,252,.45))}
-.bottomnav .navbtn.active{color:var(--gold)!important;
-  background:linear-gradient(180deg,rgba(0,120,200,.5),rgba(0,60,120,.35))!important;
-  box-shadow:inset 0 3px 0 var(--gold),inset 0 -18px 24px rgba(0,168,255,.25)!important}
-.bottomnav .navbtn.active .nav-icon{filter:drop-shadow(0 0 7px rgba(245,197,66,.75))}
+/* Bottom nav: exact crop of the home/lobby design strip on every page.
+   Sprite top row = inactive cells, bottom row = active cells, both cut
+   from lobby.webp (y 2310-2576); scale/crop mirrors flow.js layout()
+   (art width = min(100vw,480px)*1.1, centred, sides cropped). */
+.bottomnav{--navw:calc(min(100vw,480px)*1.1);--navh:calc(var(--navw)*266/1449);
+  padding:0!important;height:calc(var(--navh) + env(safe-area-inset-bottom));
+  background:#050d1c!important;border-top:0;box-shadow:none}
+.bottomnav::before{content:none}
+.bottomnav .navbtn{--i:0;position:relative;border-radius:0!important;border:0!important;
+  min-height:0;height:100%;padding:0;gap:0;font-weight:900;box-shadow:none!important;
+  color:#9fbcd8!important;background-image:url(img/nav-sprite.webp?v=20261228v19)!important;
+  background-repeat:no-repeat;background-size:var(--navw) calc(var(--navw)*532/1449);
+  background-position:calc((100vw - var(--navw))/2 + var(--i)*var(--navw)*290/1449 - var(--i)*20vw) 0}
+.bottomnav .navbtn:nth-child(2){--i:1}.bottomnav .navbtn:nth-child(3){--i:2}
+.bottomnav .navbtn:nth-child(4){--i:3}.bottomnav .navbtn:nth-child(5){--i:4}
+.bottomnav .navbtn.active{color:#ffd36a!important;
+  background-position:calc((100vw - var(--navw))/2 + var(--i)*var(--navw)*290/1449 - var(--i)*20vw) calc(var(--navh)*-1)}
+.bottomnav .nav-label{position:absolute;left:2px;right:2px;
+  bottom:calc(var(--navw)*24/1449 + env(safe-area-inset-bottom));
+  font-size:calc(var(--navw)*40/1449)!important;line-height:1.4!important;white-space:nowrap;overflow:hidden}
+body{padding-bottom:calc(min(100vw,480px)*1.1*266/1449 + env(safe-area-inset-bottom) + 10px)}
 
 /* Plain number tiles: clear solid centre, faction border only.
    Bombed: grey centre, faded faction border. */
