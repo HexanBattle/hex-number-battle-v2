@@ -1982,7 +1982,7 @@ async function main(){
       assert.strictEqual((i18nJs.match(new RegExp('"'+k+'":','g'))||[]).length,13,'tutorial key '+k+' in 13 languages');
     assert.ok(appJs.includes('const legal=!tutorial&&selCard'),'tutorial: only target cell gold, no legal glow on all empties');
     assert.ok(appJs.includes('dominant-baseline="central"'),'tutorial cell label inside cell centre');
-    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v85')&&indexHtml2.includes('id="tutProgFill"'),'tutorial banner + progress + v55 cache');
+    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v86')&&indexHtml2.includes('id="tutProgFill"'),'tutorial banner + progress + v55 cache');
     assert.ok(appJs.includes("if($('rTutorialBtn'))$('rTutorialBtn').onclick=()=>startTutorial();"),'tutorial button starts tutorial');
     const tutCode=appJs.slice(appJs.indexOf('// ---- Interactive tutorial'),appJs.indexOf('function copyNeighbours'));
     assert.ok(!tutCode.includes('api('),'tutorial never calls server (no energy/record/XP/tokens)');
@@ -2023,7 +2023,7 @@ async function main(){
     assert.ok(indexHtml2.includes('id="tutWelcome"'),'welcome overlay present');
     assert.strictEqual((i18nJs.match(/"tutWelcomeText": "[^"]*\\n/g)||[]).length,13,'welcome text balanced lines');
     const hexVer=(indexHtml2.match(/<meta name="hex-version" content="([^"]+)">/)||[])[1];
-    assert.strictEqual(hexVer,'20261228v85','version meta single source');
+    assert.strictEqual(hexVer,'20261228v86','version meta single source');
     for(const f of ['skin2.css','i18n.js','special-icons.js','app.js','flow.js'])
       assert.ok(indexHtml2.includes('/'+f+'?v='+hexVer),f+' cache ref syncs with version meta');
     assert.strictEqual((indexHtml2.match(/data-version/g)||[]).length,2,'welcome + home version footers');
@@ -2110,7 +2110,7 @@ a.ok(css.includes('.tut-btn:not(.primary)')&&css.includes('border:2px solid #67e
   const sfx=fs.readFileSync('public/sfx.js','utf8'),app=fs.readFileSync('public/app.js','utf8'),
     idx=fs.readFileSync('public/index.html','utf8');
   assert.ok(sfx.includes("localStorage.getItem('hexSfxMuted')")&&sfx.includes('AudioContext'),'mute persisted + WebAudio');
-  assert.ok(idx.includes('id="sfxBtn"')&&idx.includes('/sfx.js?v=20261228v85'),'mute button + sfx script');
+  assert.ok(idx.includes('id="sfxBtn"')&&idx.includes('/sfx.js?v=20261228v86'),'mute button + sfx script');
   for(const hook of ["sfx('select')","sfx('flip',140)","sfx('tutorial-next')",
     "card.special:'place'","state.lastMove.card","'win':'lose'"])
     assert.ok(app.includes(hook),'sfx hook '+hook);
@@ -2176,7 +2176,7 @@ a.ok(css.includes('.tut-btn:not(.primary)')&&css.includes('border:2px solid #67e
 {
   const fs=require('fs'),app=fs.readFileSync('public/app.js','utf8'),css=fs.readFileSync('public/skin2.css','utf8');
   assert.ok(css.includes('body.in-game{position:fixed;inset:0;width:100%;max-width:100dvw;overflow:clip}'),'battle body fixed, cannot pan sideways');
-  assert.ok(css.includes('score-frame.webp?v=20261228v85'),'rebuilt score-frame cache-busted');
+  assert.ok(css.includes('score-frame.webp?v=20261228v86'),'rebuilt score-frame cache-busted');
   assert.ok(app.includes('document.activeElement.blur')&&app.includes('window.scrollTo(0,0)'),'enterGame resets focus scroll');
   // black rectangle baked into score-frame bottom centre (x462-722,y264-311)
   // must be gone: centre-bottom pixel is backdrop navy, not near-black fill
@@ -2195,5 +2195,24 @@ a.ok(css.includes('.tut-btn:not(.primary)')&&css.includes('border:2px solid #67e
   for(const [w,h] of [[390,844],[360,740],[430,932],[375,667]]){
     const TOTAL=2960, ss=Math.min(h/TOTAL,(Math.min(w,480)/1449)*1.1), extra=Math.max(0,h-TOTAL*ss);
     assert.ok(TOTAL*ss+extra*0.94<=h+0.01&&260*ss-16>=40,'room setup one screen + tappable join '+w+'x'+h);
+  }
+}
+
+// v86 five-page unified frame: home sign header no longer pushes panel
+// down; all views share body padding, panel width/top/height/border,
+// content scrolls inside panel, bottom nav scale unchanged.
+{
+  const fs=require('fs'),css=fs.readFileSync('public/skin2.css','utf8'),app=fs.readFileSync('public/app.js','utf8');
+  assert.ok(css.includes('body:not(.in-game){position:fixed;inset:0;width:100%;height:100svh;overflow:hidden;'),'all five views fixed one-screen body');
+  assert.ok(css.includes('body:not(.in-game) .sign{position:fixed;z-index:60;top:12px;width:104px'),'sign floats, does not push home panel down');
+  assert.ok(css.includes('#lobby{width:min(100%,480px);margin:0 auto;padding:14px;'),'same panel width all views');
+  assert.ok(css.includes('height:calc(100svh - 12px - var(--navh) - env(safe-area-inset-bottom) - 10px);'),'same panel top/height all views');
+  assert.ok(css.includes('overflow-y:auto;overscroll-behavior:contain'),'content scrolls inside unified frame');
+  assert.ok(css.includes('#view-home .playerbar{width:calc(100% - 104px)}'),'playerbar leaves room for globe/sfx');
+  assert.ok(app.includes("$('lobby').scrollTop=0"),'view switch resets inner scroll');
+  for(const [w,h] of [[390,844],[360,740],[430,932],[375,667]]){
+    const navs=Math.min(h/2576,Math.min(w,480)*1.1/1449),navh=266*navs;
+    const panelH=h-12-navh-10, panelW=Math.min(w-24,480);
+    assert.ok(panelH>400&&panelW<=480&&12+panelH+navh+10===h,'frame geometry identical '+w+'x'+h);
   }
 }
