@@ -17,7 +17,7 @@ const FLOW_ROWS={
  navShop:['商店','商店','Shop','ショップ','상점','商店','Tienda','Loja','Boutique','Shop','ร้านค้า','Cửa hàng','Toko'],
  navOffers:['優惠','優惠','Offers','特典','혜택','优惠','Ofertas','Ofertas','Offres','Angebote','ข้อเสนอ','Ưu đãi','Penawaran'],
  navHelp:['玩法','玩法','Help','遊び方','도움말','玩法','Ayuda','Ajuda','Aide','Hilfe','วิธีเล่น','Cách chơi','Bantuan'],
- setupA:['對局','對局','Match ','対戦','대전 ','对局','Partida ','Partida ','Partie ','Spiel','การแข่ง','Trận đấu','Pertandingan '],
+ setupA:['對局','對局','Match ','対戦','대전 ','对局','Partida ','Partida ','Partie ','Spiel ','การแข่ง','Trận đấu','Pertandingan '],
  setupB:['設定','設定','Setup','設定','설정','设置','Ajustes','Config.','Réglages','Einstellung','ตั้งค่า','Cài đặt','Pengaturan'],
  boardSize:['版圖大小','棋盤大小','Board size','盤面サイズ','보드 크기','棋盘大小','Tamaño del tablero','Tamanho do tabuleiro','Taille du plateau','Spielfeldgröße','ขนาดกระดาน','Kích thước bàn','Ukuran papan'],
  boardHint:['揀格數同對局長短','選格數與對局長短','Choose cells & length','マス数と長さを選択','칸 수와 길이 선택','选格数与对局长短','Elige casillas y duración','Escolha casas e duração','Choisissez cases et durée','Felder & Länge wählen','เลือกช่องและความยาว','Chọn ô & độ dài','Pilih petak & durasi'],
@@ -99,8 +99,8 @@ q('#fLobby .st').forEach(st=>st.insertAdjacentHTML('beforeend',
 function layout(){
   // 設計圖係 1449x2576 (9:16)，手機通常更高：唔好上下留黑邊。
   // 闊度最多裁 10% 兩邊，中段再輕微拉高填滿剩餘高度，熱區同圖一齊變形所以仍然對位。
-  const w=Math.min(innerWidth,480); const probe=document.createElement('div');probe.style.cssText='position:fixed;height:100svh;width:0;visibility:hidden';document.body.appendChild(probe);const h=probe.offsetHeight||innerHeight;probe.remove(); // svh stable: toolbar show/hide no resize
-  const s=Math.min(h/2576,(w/1449)*1.1), left=(innerWidth-1449*s)/2;
+  const w=Math.min(innerWidth,document.documentElement.clientWidth||innerWidth,480); const probe=document.createElement('div');probe.style.cssText='position:fixed;height:100svh;width:0;visibility:hidden';document.body.appendChild(probe);const h=Math.min(probe.offsetHeight||innerHeight,document.documentElement.clientHeight||innerHeight,innerHeight);probe.remove(); // svh stable + never taller than the fixed screen (no top crop)
+  const s=Math.min(h/2576,(w/1449)*1.1), left=(w-1449*s)/2;
   const topH=300*s, botH=(2576-2310)*s;
   q('.part:not(.setup-part)').forEach(p=>{
     const y0=+p.dataset.y0,y1=+p.dataset.y1, c=p.classList;
@@ -115,14 +115,19 @@ function layout(){
   // Setup: art sliced into board / special / GO segments with the deal-order
   // panel as its own section between special and GO (no overlap, one screen).
   const DEAL_H=372,GAP=36,TOTAL=2220+DEAL_H+2*GAP;
-  const ss=Math.min(h/TOTAL,(w/1449)*1.1), sl=(innerWidth-1449*ss)/2;
-  let y=(h-TOTAL*ss)/2;
+  const ss=Math.min(h/TOTAL,(w/1449)*1.1), sl=(w-1449*ss)/2;
+  // Fill the whole screen height: spare height (tall phones are width-
+  // limited) goes into section gaps + a taller deal panel, never a
+  // short page with a big empty strip at the bottom (2026-12-29).
+  const extra=Math.max(0,h-TOTAL*ss), gapPx=GAP*ss+extra*0.22, dealPx=DEAL_H*ss+extra*0.22;
+  let y=extra*0.06, seg=0;
   q('#fSetup .setup-part').forEach(p=>{
     const y0=+p.dataset.y0,y1=+p.dataset.y1;
+    if(seg>0&&y1!==2220)y+=gapPx-GAP*ss;
     p.style.cssText=`width:${1449*ss}px;height:${(y1-y0)*ss}px;left:${sl}px;top:${y}px`;
     p.firstChild.style.transform=`scale(${ss},${ss}) translateY(${-y0}px)`;
-    y+=(y1-y0)*ss;
-    if(y1===1820){const dp=$('dealPanel');dp.style.cssText=`left:${sl+100*ss}px;top:${y+GAP*ss}px;width:${1249*ss}px;height:${DEAL_H*ss}px;--ds:${ss}`;y+=(GAP+DEAL_H+GAP)*ss;}
+    y+=(y1-y0)*ss; seg++;
+    if(y1===1820){const dp=$('dealPanel');dp.style.cssText=`left:${sl+100*ss}px;top:${y+gapPx}px;width:${1249*ss}px;height:${dealPx}px;--ds:${ss}`;y+=gapPx+dealPx+gapPx;}
   });
 }
 function mark(){
