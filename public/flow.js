@@ -2,7 +2,71 @@
 (()=>{
 const $=id=>document.getElementById(id), q=s=>document.querySelectorAll(s);
 const set=(c,v)=>q('.screen .'+c).forEach(e=>{ if(e.textContent!==String(v)) e.textContent=v; });
-let setup=false, lastMsg='';
+// Lobby/setup art is text-free; these labels are a live text layer so all
+// 13 languages keep the same look. Short forms fit the art's label slots.
+const FLOW_LANGS=['zh-HK','zh-TW','en','ja','ko','zh-CN','es','pt','fr','de','th','vi','id'];
+const FLOW_ROWS={
+ battles:['對戰次數','對戰次數','Battles','対戦回数','대전 횟수','对战次数','Partidas','Partidas','Parties','Kämpfe','จำนวนครั้ง','Lượt đấu','Pertandingan'],
+ full:['已滿','已滿','Full','満タン','가득 참','已满','Lleno','Cheio','Plein','Voll','เต็ม','Đầy','Penuh'],
+ online:['在線','在線','Online','オンライン','온라인','在线','En línea','Online','En ligne','Online','ออนไลน์','Trực tuyến','Online'],
+ room:['房號對戰','房號對戰','Room match','ルーム対戦','방 대전','房号对战','Sala','Sala','Salon','Raumspiel','ห้อง','Phòng','Ruang'],
+ ai:['對電腦','對電腦','Vs computer','コンピューター','컴퓨터 대전','对战电脑','Vs ordenador','Vs computador','Vs ordinateur','Gegen Computer','สู้คอม','Đấu máy','Vs komputer'],
+ local:['同機雙人','同機雙人','Same device','同じ端末で2人','같은 기기 2인','同机双人','2P local','2P local','2P local','2P lokal','2 คนเครื่องเดียว','2P cùng máy','2P lokal'],
+ navHome:['主頁','首頁','Home','ホーム','홈','首页','Inicio','Início','Accueil','Start','หน้าแรก','Trang chủ','Beranda'],
+ navProfile:['檔案','檔案','Profile','プロフィール','프로필','档案','Perfil','Perfil','Profil','Profil','โปรไฟล์','Hồ sơ','Profil'],
+ navShop:['商店','商店','Shop','ショップ','상점','商店','Tienda','Loja','Boutique','Shop','ร้านค้า','Cửa hàng','Toko'],
+ navOffers:['優惠','優惠','Offers','特典','혜택','优惠','Ofertas','Ofertas','Offres','Angebote','ข้อเสนอ','Ưu đãi','Penawaran'],
+ navHelp:['玩法','玩法','Help','遊び方','도움말','玩法','Ayuda','Ajuda','Aide','Hilfe','วิธีเล่น','Cách chơi','Bantuan'],
+ setupA:['對局','對局','Match ','対戦','대전 ','对局','Partida ','Partida ','Partie ','Spiel','การแข่ง','Trận đấu','Pertandingan '],
+ setupB:['設定','設定','Setup','設定','설정','设置','Ajustes','Config.','Réglages','Einstellung','ตั้งค่า','Cài đặt','Pengaturan'],
+ boardSize:['版圖大小','棋盤大小','Board size','盤面サイズ','보드 크기','棋盘大小','Tamaño del tablero','Tamanho do tabuleiro','Taille du plateau','Spielfeldgröße','ขนาดกระดาน','Kích thước bàn','Ukuran papan'],
+ boardHint:['揀格數同對局長短','選格數與對局長短','Choose cells & length','マス数と長さを選択','칸 수와 길이 선택','选格数与对局长短','Elige casillas y duración','Escolha casas e duração','Choisissez cases et durée','Felder & Länge wählen','เลือกช่องและความยาว','Chọn ô & độ dài','Pilih petak & durasi'],
+ cells:['格','格','cells','マス','칸','格','casillas','casas','cases','Felder','ช่อง','ô','petak'],
+ short:['短局','短局','Short','短い対戦','짧은 대전','短局','Corta','Curta','Courte','Kurz','สั้น','Ngắn','Singkat'],
+ medium:['中局','中局','Medium','通常対戦','보통 대전','中局','Media','Média','Moyenne','Mittel','กลาง','Vừa','Sedang'],
+ long:['長局','長局','Long','長い対戦','긴 대전','长局','Larga','Longa','Longue','Lang','ยาว','Dài','Panjang'],
+ each10:['每人 10 張','每人 10 張','10 cards each','1人10枚','1인 10장','每人 10 张','10 cartas c/u','10 cartas cada','10 cartes chacun','10 Karten je Spieler','คนละ 10 ใบ','Mỗi người 10 lá','10 kartu/orang'],
+ each18:['每人 18 張','每人 18 張','18 cards each','1人18枚','1인 18장','每人 18 张','18 cartas c/u','18 cartas cada','18 cartes chacun','18 Karten je Spieler','คนละ 18 ใบ','Mỗi người 18 lá','18 kartu/orang'],
+ each25:['每人 25 張','每人 25 張','25 cards each','1人25枚','1인 25장','每人 25 张','25 cartas c/u','25 cartas cada','25 cartes chacun','25 Karten je Spieler','คนละ 25 ใบ','Mỗi người 25 lá','25 kartu/orang'],
+ special:['特別牌','特殊牌','Special cards','特殊カード','특수 카드','特殊牌','Cartas especiales','Cartas especiais','Cartes spéciales','Spezialkarten','การ์ดพิเศษ','Thẻ đặc biệt','Kartu spesial'],
+ specialHint:['揀特別牌模式','選特殊牌模式','Choose special mode','特殊カード方式を選択','특수 카드 방식 선택','选特殊牌模式','Elige el modo especial','Escolha o modo especial','Choisissez le mode spécial','Spezialmodus wählen','เลือกโหมดการ์ดพิเศษ','Chọn chế độ thẻ đặc biệt','Pilih mode kartu spesial'],
+ random:['隨機','隨機','Random','ランダム','무작위','随机','Aleatorio','Aleatório','Aléatoire','Zufällig','สุ่ม','Ngẫu nhiên','Acak'],
+ all:['全部','全部','All','全部','전부','全部','Todas','Todas','Toutes','Alle','ทั้งหมด','Tất cả','Semua'],
+ allHint:['盡量放滿','盡量放滿','As many as fit','可能な限り','최대한 많이','尽量放满','Las que quepan','Quantas couberem','Autant que possible','So viele wie passen','มากเท่าที่ใส่ได้','Nhiều nhất có thể','Sebanyak muat'],
+ none:['唔用','不用','None','なし','없음','不用','Ninguna','Nenhuma','Aucune','Keine','ไม่ใช้','Không dùng','Tidak ada'],
+ noneHint:['只用數字牌','只用數字牌','Numbers only','数字のみ','숫자만','只用数字牌','Solo números','Só números','Nombres seulement','Nur Zahlen','ตัวเลขเท่านั้น','Chỉ thẻ số','Angka saja'],
+ confirm:['確認開局','確認開局','Confirm & play','対戦開始','대전 시작','确认开局','Confirmar y jugar','Confirmar e jogar','Confirmer et jouer','Bestätigen & spielen','ยืนยันเริ่มเกม','Xác nhận chơi','Konfirmasi & main'],
+ recommended:['推薦','推薦','Recommended','おすすめ','추천','推荐','Recomendado','Recomendado','Recommandé','Empfohlen','แนะนำ','Đề xuất','Disarankan'],
+ joinPlaceholder:['有房號？喺度輸入','有房號？在這裡輸入','Room code','ルームコード','방 코드','有房号？在这里输入','Código de sala','Código da sala','Code du salon','Raumcode','รหัสห้อง','Mã phòng','Kode ruang'],
+ join:['加入','加入','Join','参加','참가','加入','Unirse','Entrar','Rejoindre','Beitreten','เข้าร่วม','Tham gia','Gabung'],
+ collection:['功能牌圖鑑 · 最高 Lv10','功能牌圖鑑 · 最高 Lv10','Special cards · Max Lv10','特殊カード図鑑 · 最大Lv10','특수 카드 도감 · 최대 Lv10','功能牌图鉴 · 最高 Lv10','Cartas especiales · Máx. Lv10','Cartas especiais · Máx. Lv10','Cartes spéciales · Max Lv10','Spezialkarten · Max. Lv10','การ์ดพิเศษ · สูงสุด Lv10','Thẻ đặc biệt · Tối đa Lv10','Kartu spesial · Maks Lv10'],
+ deleteFriend:['刪除好友','刪除好友','Remove friend','友達を削除','친구 삭제','删除好友','Eliminar amigo','Remover amigo','Supprimer l’ami','Freund entfernen','ลบเพื่อน','Xóa bạn','Hapus teman'],
+ cancel:['取消','取消','Cancel','キャンセル','취소','取消','Cancelar','Cancelar','Annuler','Abbrechen','ยกเลิก','Hủy','Batal'],
+ delete:['刪除','刪除','Delete','削除','삭제','删除','Eliminar','Excluir','Supprimer','Löschen','ลบ','Xóa','Hapus'],
+ max:['最多 {n} 張','最多 {n} 張','Up to {n}','最大{n}枚','최대 {n}장','最多 {n} 张','Hasta {n}','Até {n}','Jusqu’à {n}','Bis zu {n}','สูงสุด {n} ใบ','Tối đa {n} lá','Maks {n} kartu'],
+ deleteAsk:['確定要刪除好友「{name}」？刪除後要重新發送邀請先可以加返。','確定要刪除好友「{name}」？刪除後要重新發送邀請才能加回。','Remove friend “{name}”? You will need a new invitation to add them again.','友達「{name}」を削除しますか？再度追加するには招待が必要です。','친구 “{name}”을(를) 삭제할까요? 다시 추가하려면 새 초대가 필요합니다.','确定要删除好友“{name}”？删除后要重新发送邀请才能加回。','¿Eliminar a “{name}”? Necesitarás una nueva invitación para añadirle.','Remover “{name}”? Será preciso um novo convite para adicionar de novo.','Supprimer « {name} » ? Une nouvelle invitation sera nécessaire.','Freund „{name}“ entfernen? Zum erneuten Hinzufügen ist eine Einladung nötig.','ลบเพื่อน “{name}” หรือไม่? ต้องเชิญใหม่จึงจะเพิ่มกลับได้','Xóa bạn “{name}”? Cần lời mời mới để thêm lại.','Hapus teman “{name}”? Perlu undangan baru untuk menambah lagi.']
+};
+function flowText(key,vars){
+  const row=FLOW_ROWS[key]; if(!row)return key;
+  let s=row[Math.max(0,FLOW_LANGS.indexOf(window.I18N?.lang||'zh-HK'))]||row[0];
+  if(vars)for(const k of Object.keys(vars))s=s.split('{'+k+'}').join(String(vars[k]));
+  return s;
+}
+function applyFlowLang(){
+  q('[data-flow]').forEach(e=>{e.textContent=flowText(e.dataset.flow);});
+  q('[data-flow-placeholder]').forEach(e=>{e.placeholder=flowText(e.dataset.flowPlaceholder);});
+  // Shrink long translations inside their art slot instead of overflowing.
+  q('.screen .st span').forEach(e=>{
+    if(!e.dataset.baseSize)e.dataset.baseSize=parseFloat(getComputedStyle(e).fontSize)||16;
+    e.style.fontSize=e.dataset.baseSize+'px';
+    const box=e.parentElement?.getBoundingClientRect().width||0;
+    const limit=parseFloat(e.style.width)||400;
+    let size=+e.dataset.baseSize, guard=0;
+    while(e.scrollWidth>limit&&size>18&&guard++<24){size-=2;e.style.fontSize=size+'px';}
+  });
+}
+
+let setup=false, lastMsg='', flowLang='';
 // Home/lobby only: cover the gear baked into the lobby art with a line
 // globe (language), matching the header globe on the home view.
 q('#fLobby .st').forEach(st=>st.insertAdjacentHTML('beforeend',
@@ -35,10 +99,10 @@ function mark(){
   });
   const u=currentUser||{};
   set('vLv',u.level??1); set('vCoin',(u.tokens??300).toLocaleString()); set('vEn',(u.energy??5)+'/5');
-  set('vMax','最多 '+({short:3,medium:6,long:8})[$('size').value]+' 張');
+  set('vMax',flowText('max',{n:({short:3,medium:6,long:8})[$('size').value]}));
   $('joinRow').hidden=mode!=='room';
   q('#fLobby .st i').forEach(e=>{ const n=String(friendsData.onlineCount||0); if(e.textContent!==n) e.textContent=n; });
-  q('#fLobby .st span').forEach(e=>{ if(e.textContent==='已滿') e.style.visibility=(u.energy??5)<5?'hidden':''; });
+  q('[data-flow="full"]').forEach(e=>{e.style.visibility=(u.energy??5)<5?'hidden':'';});
 }
 function toast(m){ $('fToast').textContent=m; $('fToast').hidden=false; setTimeout(()=>$('fToast').hidden=true,3500); }
 function sync(){
@@ -67,12 +131,12 @@ document.addEventListener('click',e=>{
 });
 window.confirmFriendRemove=id=>new Promise(done=>{
   const d=$('fDel'), f=(friendsData.friends||[]).find(x=>String(x.id)===id);
-  d.querySelector('p').textContent=`確定要刪除好友「${f?f.name:''}」？刪除後要重新發送邀請先可以加返。`;
+  d.querySelector('p').textContent=flowText('deleteAsk',{name:f?f.name:''});
   const end=ok=>{ d.close(); done(ok); };
   d.querySelectorAll('button').forEach(b=>b.onclick=()=>end(b.value==='yes'));
   d.oncancel=()=>done(false);
   d.showModal();
 });
 $('size').value='medium';
-addEventListener('resize',layout); layout(); sync(); setInterval(sync,250);
+addEventListener('resize',layout); addEventListener('hex-lang-change',applyFlowLang); applyFlowLang(); layout(); sync(); setInterval(()=>{if(flowLang!==(window.I18N?.lang||'')){flowLang=window.I18N?.lang||'';applyFlowLang();}sync();},250);
 })();
