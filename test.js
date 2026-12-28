@@ -1926,12 +1926,12 @@ async function main(){
     const i18nJs=fs.readFileSync(path.join(__dirname,'public/i18n.js'),'utf8');
     const indexHtml2=fs.readFileSync(path.join(__dirname,'public/index.html'),'utf8');
     const skin2b=fs.readFileSync(path.join(__dirname,'public/skin2.css'),'utf8');
-    const tutKeys=['tutTitle','tutFree','tutSkip','tutNext','tutPick','tutPlace','tutFlip','tutOpp4','tutOpp4Done','tutBombPick','tutBombPlace','tutBombDone','tutOpp7','tutOpp7Done','tutFillPick','tutFillPlace','tutFillFlip','tutOpp6','tutOpp6Done','tutLastPick','tutLastPlace','tutDone','tutWrongCard','tutWrongCell','tutWaitOpp','tutPickPhase','tutPlacePhase','tutTapHere','tutTapCell','tutOppCell','tutSelected','tutPlayAI','tutPlayRoom','tutAgain','tutBackHelp'];
+    const tutKeys=['tutTitle','tutFree','tutSkip','tutNext','tutPick','tutPlace','tutFlip','tutOpp4','tutOpp4Done','tutBombPick','tutBombPlace','tutBombDone','tutOpp7','tutOpp7Done','tutFillPick','tutFillPlace','tutFillFlip','tutOpp6','tutOpp6Done','tutLastPick','tutLastPlace','tutDone','tutWrongCard','tutWrongCell','tutWaitOpp','tutPickPhase','tutPlacePhase','tutTapHere','tutTapCell','tutOppCell','tutSelected','tutPlayAI','tutPlayRoom','tutAgain','tutBackHelp','tutWelcomeTitle','tutWelcomeText','tutWelcomeStart'];
     for(const k of tutKeys)
       assert.strictEqual((i18nJs.match(new RegExp('"'+k+'":','g'))||[]).length,13,'tutorial key '+k+' in 13 languages');
     assert.ok(appJs.includes('const legal=!tutorial&&selCard'),'tutorial: only target cell gold, no legal glow on all empties');
     assert.ok(appJs.includes('dominant-baseline="central"'),'tutorial cell label inside cell centre');
-    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v54')&&indexHtml2.includes('id="tutProgFill"'),'tutorial banner + progress + v54 cache');
+    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v55')&&indexHtml2.includes('id="tutProgFill"'),'tutorial banner + progress + v55 cache');
     assert.ok(appJs.includes("if($('rTutorialBtn'))$('rTutorialBtn').onclick=()=>startTutorial();"),'tutorial button starts tutorial');
     const tutCode=appJs.slice(appJs.indexOf('// ---- Interactive tutorial'),appJs.indexOf('function copyNeighbours'));
     assert.ok(!tutCode.includes('api('),'tutorial never calls server (no energy/record/XP/tokens)');
@@ -1955,6 +1955,8 @@ async function main(){
     assert.ok(flowJs.includes('window.hexGoSetup=')&&flowJs.includes('setup=true;sync()'),'hexGoSetup opens setup page');
     assert.ok(skin2b.includes('.hand .card.tut-glow-card,.hand .card.tut-selected{clip-path:none!important'),'tutorial target card clip removed so gold frame+label show on number 5');
     assert.ok(appJs.includes("classList.toggle('tut-hide',!!tutorial)"),'duplicate room/turn line hidden in tutorial');
+    assert.ok(appJs.includes('hexReturningPlayer')&&appJs.includes("$('tutWelcomeStart').onclick")&&appJs.includes("localStorage.setItem('hexTutorialDone','1');w.classList.add('hidden')"),'first-open welcome: new players only, skip remembered');
+    assert.ok(indexHtml2.includes('id="tutWelcome"'),'welcome overlay present');
     console.log('interactive tutorial ok');
   }
 
