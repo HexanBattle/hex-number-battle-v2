@@ -1810,7 +1810,9 @@ async function main(){
     assert.ok(!skin2.includes('--navw:calc(var(--navbox)*1.1)'),'no width-only nav scale');
     // rules mobile: steps stack 1-col, 3-col only wide; hero scales; numbers centred; card desc fallback
     assert.ok(skin2.includes('.rules .rsteps{display:grid;grid-template-columns:minmax(0,1fr)'),'rules steps 1-col mobile');
-    assert.ok(skin2.includes('@media(min-width:900px){.rules .rsteps{grid-template-columns:repeat(3'),'rules steps 3-col wide only');
+    assert.ok(skin2.includes('@container(min-width:900px){.rules .rsteps{grid-template-columns:repeat(3,minmax(280px,1fr))'),'rules steps 3-col only when container wide');
+    assert.ok(!skin2.includes('@media(min-width:900px){.rules .rsteps'),'rules steps not viewport-triggered inside narrow panel');
+    assert.ok(skin2.includes('font-size:clamp(20px,9cqi,38px)'),'rules score scales with container not viewport');
     assert.ok(skin2.includes('clamp(15px,4.5vw,22px)'),'hero goal scales with phone width');
     assert.ok((indexHtml.match(/dominant-baseline="central"/g)||[]).length>=30,'step tile numbers centred');
     assert.ok(indexHtml.includes('data-i18n="rDescSwap">自己最小同對手最大'),'card effect fallback text');
@@ -1836,7 +1838,7 @@ async function main(){
     assert.ok(appJs.indexOf("cell.classList.add('rfill-in')")<appJs.indexOf('b+=+cell.dataset.gain'),'step3 placement before score update');
     assert.ok(indexHtml.includes('data-gain="17" data-loss="7"')&&indexHtml.includes('data-gain="25" data-loss="13"')&&indexHtml.includes('data-gain="15" data-loss="7"'),'step3 each move flips: both scores change');
     assert.strictEqual((indexHtml.match(/rscore-flip"/g)||[]).length,4,'step3 four flip-target cells');
-    assert.ok(skin2.includes('.rscore-win{position:absolute;left:21.8%;bottom:1%;width:19.5%;text-align:center')&&!skin2.includes('.rscore-win{position:absolute;left:50%'),'step3 winner badge on Blu side, not centre');
+    assert.ok(skin2.includes('.rscore-win{position:absolute;left:21.2%;bottom:1%;width:22.05%;text-align:center')&&!skin2.includes('.rscore-win{position:absolute;left:50%'),'step3 winner badge on Blu side, not centre');
     // STEP1 big fast drop with hold; STEP2 brisk staging; 9.2s loop
     assert.ok(skin2.includes('rFloatDrop 3.4s')&&indexHtml.includes('rdrop-shadow'),'step1 big fast drop + shadow');
     assert.ok(!indexHtml.includes('M187.0 81 Q195.0 99 184.0 113')&&indexHtml.includes('float-drop')&&indexHtml.includes('stroke-dasharray="5 3"'),'step1 arrow removed, drop + dashed cell kept');
@@ -1854,9 +1856,32 @@ async function main(){
         assert.notStrictEqual(I18N.dict[code][k],I18N.dict.en[k],code+' no English fallback '+k);
     }
     assert.ok(skin2.includes('html[lang="th"] .rules .rcard p{line-height:1.65}'),'thai rules line-height');
-    assert.ok(skin2.includes('html[lang="vi"] .bottomnav .nav-label'),'vietnamese nav line-height');
+    assert.ok(!skin2.includes('html[lang="vi"] .bottomnav .nav-label{line-height'),'nav label line box same every language');
+    // Bottom nav labels centred under ICONS (home lobby geometry), not buttons:
+    // label box 270 design px, bottom 28, shifted by (i-2)*(navw-navbox)/5.
+    assert.ok(skin2.includes('width:calc(270*var(--navs))')&&skin2.includes('bottom:calc(28*var(--navs))'),'nav label home box/baseline');
+    assert.ok(skin2.includes('translateX(calc(-50% + (var(--i) - 2)*(var(--navw) - var(--navbox))/5))'),'nav label icon-centred offset');
+    assert.ok(skin2.includes('padding:0!important;height:var(--navh);'),'nav height exactly home strip, no safe-area extra');
+    // Single bottom bar: sprite second (active) row must never peek below.
+    // Container clipped to exactly one strip height, pinned to bottom.
+    assert.ok(skin2.includes('height:var(--navh);bottom:0;overflow:hidden;'),'nav clipped to one strip at bottom');
+    assert.ok(/\.bottomnav \.navbtn\{[^}]*overflow:hidden/.test(skin2),'nav button clips sprite second row');
+    // Reveal button A: one-line labelled chip, 13-language short label.
+    for(const code of Object.keys(I18N.dict)) assert.ok(I18N.dict[code].revealShort,code+' revealShort');
+    assert.ok(appJs.includes("t('revealShort')+' 🪙200 '+t('tokens')"),'reveal chip labelled with cost');
+    assert.ok(skin2.includes('.actions .reveal-chip{height:44px')&&skin2.includes('.actions .menu-action{height:44px}'),'reveal/menu same height');
+    // Legal-cell glow must beat transparent-polygon specificity; special targets marked.
+    assert.ok(skin2.includes('.hex.legal .legal-ring{')&&skin2.includes('animation:legalPulse'),'legal ring specificity + pulse');
+    assert.ok(skin2.includes('.hex.effect-target .target-ring{'),'special target ring');
+    assert.ok(appJs.includes("case 'repair': return c.owner==='neutral'"),'repair marks bombed cells');
+    assert.ok(appJs.includes('selCard&&c.owner===null'),'legal only for selected card on own turn');
+    // Scoreboard: symmetric boxes, centred name/score, no ellipsis truncation.
+    assert.ok(skin2.includes('.score.blue{left:21.2%}.score.red{left:56.75%}'),'score boxes symmetric around VS');
+    assert.ok(skin2.includes('width:22.05%')&&skin2.includes('align-items:center!important'),'score centred in box');
+    assert.ok(!/\.score span\{[^}]*text-overflow:ellipsis/.test(skin2),'score name never ellipsis');
+    assert.ok(appJs.includes('both names share ONE font size'),'score names shrink together, full display');
     assert.ok(skin2.includes('html[lang="fr"] .rules .rhero .goal'),'long-word hero size');
-    assert.ok(skin2.includes('.rules .rscore-win{font-size:clamp(9px,2.6vw,12px)}'),'winner badge fits long words');
+    assert.ok(skin2.includes('.rules .rscore-win{font-size:clamp(9px,3cqi,12px)}'),'winner badge fits long words');
     // Alignment: STEP1 drop lands exactly in dashed cell; STEP3 dashed
     // empties coincide with move cells; scoreboard names never truncate.
     const floatM=indexHtml.match(/float-drop[^>]*><g class=""\s+style="transform-origin:([\d.]+)px ([\d.]+)px"><image[^>]*x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"\/><text x="([\d.]+)" y="([\d.]+)"/);
