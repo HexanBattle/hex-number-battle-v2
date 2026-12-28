@@ -1977,7 +1977,7 @@ async function main(){
       assert.strictEqual((i18nJs.match(new RegExp('"'+k+'":','g'))||[]).length,13,'tutorial key '+k+' in 13 languages');
     assert.ok(appJs.includes('const legal=!tutorial&&selCard'),'tutorial: only target cell gold, no legal glow on all empties');
     assert.ok(appJs.includes('dominant-baseline="central"'),'tutorial cell label inside cell centre');
-    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v60')&&indexHtml2.includes('id="tutProgFill"'),'tutorial banner + progress + v55 cache');
+    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v62')&&indexHtml2.includes('id="tutProgFill"'),'tutorial banner + progress + v55 cache');
     assert.ok(appJs.includes("if($('rTutorialBtn'))$('rTutorialBtn').onclick=()=>startTutorial();"),'tutorial button starts tutorial');
     const tutCode=appJs.slice(appJs.indexOf('// ---- Interactive tutorial'),appJs.indexOf('function copyNeighbours'));
     assert.ok(!tutCode.includes('api('),'tutorial never calls server (no energy/record/XP/tokens)');
@@ -2009,16 +2009,23 @@ async function main(){
     assert.ok(indexHtml2.includes('id="tutWelcome"'),'welcome overlay present');
     assert.strictEqual((i18nJs.match(/"tutWelcomeText": "[^"]*\\n/g)||[]).length,13,'welcome text balanced lines');
     const hexVer=(indexHtml2.match(/<meta name="hex-version" content="([^"]+)">/)||[])[1];
-    assert.strictEqual(hexVer,'20261228v60','version meta single source');
+    assert.strictEqual(hexVer,'20261228v62','version meta single source');
     for(const f of ['skin2.css','i18n.js','special-icons.js','app.js','flow.js'])
       assert.ok(indexHtml2.includes('/'+f+'?v='+hexVer),f+' cache ref syncs with version meta');
     assert.strictEqual((indexHtml2.match(/data-version/g)||[]).length,2,'welcome + home version footers');
     assert.ok(appJs.includes("querySelector('meta[name=\"hex-version\"]')")&&appJs.includes("querySelectorAll('[data-version]')"),'footers filled from version meta');
     assert.ok(skin2b.includes('.home-version{position:fixed')&&skin2b.includes('body[data-view="home"]:not(.in-game) .home-version'),'home footer small, home only');
     assert.ok(skin2b.includes('body.in-game{height:100dvh')&&skin2b.includes('body.in-game #board{flex:1 1 auto;min-height:0'),'one-screen battle: fixed viewport, board flexes to remaining height');
-    assert.ok(skin2b.includes('body.in-game .hand{flex:0 0 auto;flex-wrap:nowrap')&&skin2b.includes('body.in-game .actions{flex:0 0 auto;flex-wrap:nowrap'),'hand + actions fixed in one screen');
+    assert.ok(skin2b.includes('body.in-game .hand{flex:0 0 auto;flex-wrap:nowrap')&&skin2b.includes('body.in-game .actions{flex:0 0 auto;flex-wrap:wrap'),'hand + actions fixed in one screen');
     assert.ok(skin2b.includes('body.in-game .chatbox{position:absolute')&&skin2b.includes('.chatbox:not(.chat-open) .chat-row{display:none!important}'),'chat small icon, input only when expanded overlay');
     assert.ok(appJs.includes("box.classList.toggle('chat-open',chatExpanded)"),'chat expanded state class');
+    assert.ok(skin2b.includes('body.in-game .chatbox{position:absolute;right:12px;bottom:10px')&&skin2b.includes('#game:has(#chatBox:not(.hidden)) .actions{padding-right:56px}'),'chat icon in actions row, never over board cell');
+    assert.ok(skin2b.includes('body.in-game .actions .game-action{min-height:44px;height:auto;white-space:normal;overflow:visible')&&skin2b.includes('.actions .friend-bind-chip{flex:1 1 170px'),'bottom buttons wrap, no ellipsis truncation in any language');
+    assert.ok(skin2b.includes('body.in-game #guestGameReminder{position:absolute;left:16px;right:16px;top:50%')&&skin2b.includes('max-height:calc(100dvh - 48px)'),'guest finished popup centred, full content not clipped');
+    assert.ok(indexHtml2.includes('id="guestReminderClose"')&&appJs.includes('guestPopDismissed=true'),'guest popup dismissible');
+    assert.ok(indexHtml2.includes('id="gameMenuPanel"')&&indexHtml2.indexOf('id="gameMenuBtn"')<indexHtml2.indexOf('id="gameMenuPanel"')&&indexHtml2.indexOf('id="revealBtn"')>indexHtml2.indexOf('id="gameMenuPanel"'),'all battle options inside hamburger menu panel');
+    assert.ok(skin2b.includes('body.in-game .game-menu-panel{position:absolute;left:12px;bottom:64px')&&appJs.includes("$('gameMenuPanel').classList.toggle('hidden'"),'menu panel opens above bottom row, bottom only menu+chat');
+    assert.ok(appJs.includes("classList.toggle('has-badge',revealAccept"),'reveal request badge on menu button');
     console.log('interactive tutorial ok');
   }
 
