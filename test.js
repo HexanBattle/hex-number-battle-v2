@@ -1926,10 +1926,10 @@ async function main(){
     const i18nJs=fs.readFileSync(path.join(__dirname,'public/i18n.js'),'utf8');
     const indexHtml2=fs.readFileSync(path.join(__dirname,'public/index.html'),'utf8');
     const skin2b=fs.readFileSync(path.join(__dirname,'public/skin2.css'),'utf8');
-    const tutKeys=['tutTitle','tutFree','tutSkip','tutNext','tutPick','tutPlace','tutFlip','tutKeep','tutBombPick','tutBombPlace','tutBombDone','tutFillPick','tutFillPlace','tutOpp','tutLastPick','tutLastPlace','tutDone','tutWrongCard','tutWrongCell','tutPlayAI','tutPlayRoom','tutBackHelp'];
+    const tutKeys=['tutTitle','tutFree','tutSkip','tutNext','tutPick','tutPlace','tutFlip','tutKeep','tutBombPick','tutBombPlace','tutBombDone','tutFillPick','tutFillPlace','tutOpp','tutLastPick','tutLastPlace','tutDone','tutWrongCard','tutWrongCell','tutPickPhase','tutPlacePhase','tutTapHere','tutTapCell','tutSelected','tutPlayAI','tutPlayRoom','tutBackHelp'];
     for(const k of tutKeys)
       assert.strictEqual((i18nJs.match(new RegExp('"'+k+'":','g'))||[]).length,13,'tutorial key '+k+' in 13 languages');
-    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v49'),'tutorial banner + v48 cache');
+    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v50'),'tutorial banner + v48 cache');
     assert.ok(appJs.includes("if($('rTutorialBtn'))$('rTutorialBtn').onclick=()=>startTutorial();"),'tutorial button starts tutorial');
     const tutCode=appJs.slice(appJs.indexOf('// ---- Interactive tutorial'),appJs.indexOf('function copyNeighbours'));
     assert.ok(!tutCode.includes('api('),'tutorial never calls server (no energy/record/XP/tokens)');
