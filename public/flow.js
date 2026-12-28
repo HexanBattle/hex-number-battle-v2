@@ -3,6 +3,10 @@
 const $=id=>document.getElementById(id), q=s=>document.querySelectorAll(s);
 const set=(c,v)=>q('.screen .'+c).forEach(e=>{ if(e.textContent!==String(v)) e.textContent=v; });
 let setup=false, lastMsg='';
+// Home/lobby only: cover the gear baked into the lobby art with a line
+// globe (language), matching the header globe on the home view.
+q('#fLobby .st').forEach(st=>st.insertAdjacentHTML('beforeend',
+  '<div class="lang-globe" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg></div>'));
 function layout(){
   // 設計圖係 1449x2576 (9:16)，手機通常更高：唔好上下留黑邊。
   // 闊度最多裁 10% 兩邊，中段再輕微拉高填滿剩餘高度，熱區同圖一齊變形所以仍然對位。

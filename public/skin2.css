@@ -74,3 +74,40 @@ body.in-game{padding-top:max(10px,env(safe-area-inset-top))}
   clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
 .collection-grid div::after{content:"";position:absolute;inset:1.5px;z-index:-1;pointer-events:none;
   background:var(--fill);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+
+/* Language globe belongs to home/lobby only. The header title is already
+   visually hidden in 2.0, so collapse the whole header on other views
+   instead of leaving an empty strip where the globe used to be. */
+body:not([data-view="home"]) .sign{display:none!important}
+
+/* Special-card icons (2026-12-28): detailed SVG, own colour + glow per
+   card in the collection; in game the hex border stays faction blue/red
+   so ownership reads first, icon colour second. */
+.special-icon{width:44px;height:44px;display:block;margin:0 auto;pointer-events:none}
+.collection-grid div{padding:16px 4px 14px;min-height:96px}
+.collection-grid div[data-special-card="lock"]{--bc:#7dd3fc;--fill:radial-gradient(circle at 50% 38%,rgba(125,211,252,.28),rgba(8,47,73,.94) 72%)}
+.collection-grid div[data-special-card="bomb"]{--bc:#ff4d4d;--fill:radial-gradient(circle at 50% 38%,rgba(255,77,77,.32),rgba(69,10,10,.94) 72%)}
+.collection-grid div[data-special-card="reverse"]{--bc:#38bdf8;--fill:radial-gradient(circle at 50% 38%,rgba(56,189,248,.28),rgba(8,47,73,.94) 72%)}
+.collection-grid div[data-special-card="seal"]{--bc:#cbd5e1;--fill:radial-gradient(circle at 50% 38%,rgba(203,213,225,.24),rgba(30,41,59,.94) 72%)}
+.collection-grid div[data-special-card="boost"]{--bc:#4ade80;--fill:radial-gradient(circle at 50% 38%,rgba(74,222,128,.3),rgba(5,46,22,.94) 72%)}
+.collection-grid div[data-special-card="weaken"]{--bc:#fb7185;--fill:radial-gradient(circle at 50% 38%,rgba(251,113,133,.3),rgba(80,7,36,.94) 72%)}
+.collection-grid div[data-special-card="wild"]{--bc:#e879f9;--fill:radial-gradient(circle at 50% 38%,rgba(232,121,249,.34),rgba(74,4,78,.94) 72%)}
+.collection-grid div[data-special-card="extra"]{--bc:#fbbf24;--fill:radial-gradient(circle at 50% 38%,rgba(251,191,36,.32),rgba(69,26,3,.94) 72%)}
+.collection-grid div[data-special-card="swap"]{--bc:#67e8f9;--fill:radial-gradient(circle at 50% 38%,rgba(103,232,249,.28),rgba(8,51,68,.94) 72%)}
+.collection-grid div[data-special-card="copy"]{--bc:#93c5fd;--fill:radial-gradient(circle at 50% 38%,rgba(147,197,253,.3),rgba(23,37,84,.94) 72%)}
+.collection-grid div[data-special-card="repair"]{--bc:#5eead4;--fill:radial-gradient(circle at 50% 38%,rgba(94,234,212,.28),rgba(4,47,46,.94) 72%)}
+.collection-grid div{filter:drop-shadow(0 0 7px color-mix(in srgb,var(--bc) 55%,transparent))}
+.hand .card.special-card{display:flex;align-items:center;justify-content:center}
+.hand .card .special-icon{width:46px;height:46px}
+.hex.special polygon{fill:rgba(10,20,40,.96);stroke:#facc15}
+.hex.special-blue polygon{fill:rgba(2,32,54,.96);stroke:#00a8ff;filter:drop-shadow(0 0 6px rgba(0,168,255,.95))}
+.hex.special-red polygon{fill:rgba(54,7,20,.96);stroke:#ff2e43;filter:drop-shadow(0 0 6px rgba(255,46,67,.95))}
+.board-special-icon,.board-lock-icon{pointer-events:none}
+.copy-choice{display:flex;align-items:center;gap:10px;justify-content:center}
+.copy-choice .special-icon{width:36px;height:36px;margin:0}
+
+.lang-globe{position:absolute;left:1262px;top:42px;width:136px;height:136px;border-radius:50%;
+  background:radial-gradient(circle at 50% 42%,rgba(14,42,74,.97),rgba(5,12,28,.97) 72%);
+  border:3px solid rgba(125,211,252,.85);box-shadow:0 0 22px rgba(0,168,255,.65),inset 0 0 18px rgba(0,168,255,.35);
+  display:flex;align-items:center;justify-content:center;pointer-events:none}
+.lang-globe svg{width:82px;height:82px;filter:drop-shadow(0 0 6px rgba(125,211,252,.9))}

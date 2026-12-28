@@ -2,11 +2,14 @@
 const $=id=>document.getElementById(id);
 const t=(k,v)=>window.I18N.t(k,v);
 window.I18N.init();
-const ICONS={lock:'🔒',bomb:'💣',reverse:'⇄',seal:'⛔',boost:'⬆',weaken:'⬇',wild:'★',extra:'↺',swap:'⇋',copy:'⧉',repair:'✚'};
+const ICONS=window.SpecialIcons; // detailed SVG icons, one colour/glow per card (special-icons.js)
 let mode='room', session=null, state=null, selected=null, poll=null, gameMenuOpen=false;
 let deviceId=localStorage.getItem('hexDeviceId');
 if(!deviceId){deviceId=Math.random().toString(36).slice(2)+Date.now();localStorage.setItem('hexDeviceId',deviceId);}
 $('name').value=localStorage.getItem('hexName')||'';
+// Collection hexes: distinct-colour SVG icon per card, no emoji.
+document.querySelectorAll('[data-special-card]').forEach(el=>{
+  el.insertAdjacentHTML('afterbegin',ICONS.svg(el.dataset.specialCard,{className:'special-icon'}));});
 
 async function api(path,body){
   const r=await fetch(path,{method:body?'POST':'GET',credentials:'same-origin',
@@ -38,6 +41,7 @@ function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 // Bottom-nav views: home is play-first; profile/shop/offers/help are
 // separate screens so the lobby is never one long scroll.
 function showView(name){
+  document.body.dataset.view=name;
   for(const v of ['home','profile','shop','offers','help'])
     $('view-'+v).classList.toggle('hidden',v!==name);
   document.querySelectorAll('#bottomNav .navbtn').forEach(b=>{
@@ -603,15 +607,18 @@ function render(){
   board.setAttribute('preserveAspectRatio','xMidYMid meet');
   board.innerHTML=state.cells.map(c=>{
     const x=w*(c.q+c.r/2), y=1.5*size*c.r;
-    const cls=c.owner===null?'empty':c.owner;
-    const label=c.owner==='special'?ICONS[c.special]||'★'
-      :(c.value!=null?c.value:'');
+    const cls=c.owner===null?'empty':c.owner+
+      (c.owner==='special'&&c.specialOwner?' special-'+c.specialOwner:'');
+    const label=c.owner==='special'?null:(c.value!=null?c.value:'');
+    const icon=c.owner==='special'
+      ?ICONS.svg(c.copiedSpecial||c.special,{x:(x-size*0.42).toFixed(1),y:(y-size*0.42).toFixed(1),
+        width:(size*0.84).toFixed(1),height:(size*0.84).toFixed(1),className:'board-special-icon'}):'';
     const legal=selected&&c.owner===null?' legal':'';
     return `<g class="hex ${cls}${legal}" data-q="${c.q}" data-r="${c.r}">
       <polygon points="${hexPoints(x,y,size-2)}"></polygon>
       ${c.owner==='blue'||c.owner==='red'?`<image href="/img/${c.owner==='blue'?'ice':'lava'}.webp" x="${x-(size-2)*0.875}" y="${y-size+2}" width="${(size-2)*1.75}" height="${(size-2)*2}" preserveAspectRatio="none"/>`:''}
-      ${label!==''?`<text x="${x}" y="${y}" style="font-size:${(size*0.62).toFixed(1)}px">${label}</text>`:''}
-      ${c.locked?`<text x="${x+size*0.55}" y="${y-size*0.55}" style="font-size:${(size*0.42).toFixed(1)}px">🔒</text>`:''}
+      ${icon}${label!==null&&label!==''?`<text x="${x}" y="${y}" style="font-size:${(size*0.62).toFixed(1)}px">${label}</text>`:''}
+      ${c.locked?ICONS.svg('lock',{x:(x+size*0.34).toFixed(1),y:(y-size*0.82).toFixed(1),width:(size*0.46).toFixed(1),height:(size*0.46).toFixed(1),className:'board-lock-icon'}):''}
     </g>`;
   }).join('');
   document.querySelectorAll('.hex').forEach(el=>el.onclick=()=>place(+el.dataset.q,+el.dataset.r));
@@ -625,8 +632,9 @@ function render(){
   $('hand').innerHTML='';
   hand.forEach(card=>{
     const b=document.createElement('button');
-    b.className='card'+(mine==='red'?' redturn':'')+(selected===card.id?' selected':'');
-    b.textContent=card.type==='special'?ICONS[card.special]:card.value;
+    b.className='card'+(mine==='red'?' redturn':'')+(card.type==='special'?' special-card':'')+(selected===card.id?' selected':'');
+    if(card.type==='special')b.innerHTML=ICONS.svg(card.special,{className:'special-icon'});
+    else b.textContent=card.value;
     b.title=card.type==='special'
       ?t('special'+card.special.replace(/^./,c=>c.toUpperCase())):String(card.value);
     b.setAttribute('aria-label',b.title);
@@ -654,7 +662,7 @@ function chooseCopyEffect(options){
     options.forEach(id=>{
       const b=document.createElement('button');
       b.type='button'; b.className='copy-choice';
-      b.textContent=ICONS[id]+' '+t('special'+id.replace(/^./,c=>c.toUpperCase()));
+      b.innerHTML=ICONS.svg(id,{className:'special-icon'})+'<span>'+t('special'+id.replace(/^./,c=>c.toUpperCase()))+'</span>';
       b.onclick=()=>finish(id);
       list.appendChild(b);
     });
