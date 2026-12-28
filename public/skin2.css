@@ -443,9 +443,19 @@ html[lang="vi"] .tut-banner p{line-height:1.5}
 .tut-welcome-card{max-width:340px;width:100%;text-align:center;padding:26px 22px;border:1px solid rgba(255,209,92,.8);border-radius:18px;background:linear-gradient(180deg,#0d2138,#102a47);color:#e2e8f0;box-shadow:0 0 28px rgba(255,209,92,.3)}
 .tut-welcome-icon{font-size:44px}
 .tut-welcome-card h2{margin:8px 0;font-size:22px;color:#ffd15c}
-.tut-welcome-card p{margin:0 0 18px;font-size:15px;line-height:1.5}
+.tut-welcome-card p{margin:0 0 18px;font-size:15px;line-height:1.6;white-space:pre-line;text-wrap:balance}
 .tut-welcome-card .tut-btn{display:block;width:100%;min-height:44px;margin-top:10px;font-size:16px}
 .version-footer{font-size:11px;line-height:1.4;color:rgba(159,188,216,.75);text-align:center;letter-spacing:.04em}
 .tut-welcome-card .version-footer{margin-top:14px}
 .home-version{position:fixed;z-index:30;pointer-events:none;bottom:calc(var(--navh) + 4px);right:calc((100vw - min(100vw,480px))/2 + 10px);display:none}
 body[data-view="home"]:not(.in-game) .home-version{display:block}
+
+/* Tutorial target-cell clarity (2026-12-28): .hex.empty polygon (0,2,1)
+   outranked .hex .tut-ring (0,2,0), so the gold frame never showed on
+   empty target cells — only the label text did. Higher-specificity ring
+   + centre dot, no words inside the cell; opponent cell keeps one short
+   word. Selected card: blue frame + raised only, no blurry label. */
+.hex.tut-glow-cell .tut-ring{fill:rgba(255,209,92,.30);stroke:#ffd15c;stroke-width:8;stroke-linejoin:round;filter:drop-shadow(0 0 10px rgba(255,209,92,1));pointer-events:none;animation:legalPulse 1s ease-in-out infinite}
+.hex.tut-opp-cell .tut-ring.opp{fill:rgba(255,82,82,.28);stroke:#ff5252;stroke-width:8;stroke-linejoin:round;filter:drop-shadow(0 0 10px rgba(255,82,82,1));pointer-events:none;animation:legalPulse 1s ease-in-out infinite}
+.hex .tut-dot{fill:#ffd15c;stroke:#201503;stroke-width:2;pointer-events:none;animation:legalPulse 1s ease-in-out infinite}
+.tut-cell-label.opp{fill:#fff;font-size:15px;stroke:rgba(32,5,5,.9);stroke-width:3px}
