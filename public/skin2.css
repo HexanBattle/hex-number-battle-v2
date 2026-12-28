@@ -445,3 +445,7 @@ html[lang="vi"] .tut-banner p{line-height:1.5}
 .tut-welcome-card h2{margin:8px 0;font-size:22px;color:#ffd15c}
 .tut-welcome-card p{margin:0 0 18px;font-size:15px;line-height:1.5}
 .tut-welcome-card .tut-btn{display:block;width:100%;min-height:44px;margin-top:10px;font-size:16px}
+.version-footer{font-size:11px;line-height:1.4;color:rgba(159,188,216,.75);text-align:center;letter-spacing:.04em}
+.tut-welcome-card .version-footer{margin-top:14px}
+.home-version{position:fixed;z-index:30;pointer-events:none;bottom:calc(var(--navh) + 4px);right:calc((100vw - min(100vw,480px))/2 + 10px);display:none}
+body[data-view="home"]:not(.in-game) .home-version{display:block}
