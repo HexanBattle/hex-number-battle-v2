@@ -88,7 +88,8 @@ function applyFlowLang(){
   });
 }
 
-let setup=false, lastMsg='', flowLang='';
+let setup=false, lastMsg='', flowLang='', layoutKey='';
+const currentMode=()=>document.querySelector('.mode-tabs .tab.active')?.dataset.mode||'ai';
 // Home/lobby only: cover the gear baked into the lobby art with a line
 // globe (language), matching the header globe on the home view.
 // Simple lobby life: cropped overlays of the same art float/glow over
@@ -115,7 +116,12 @@ function layout(){
   });
   // Setup: art sliced into board / special / GO segments with the deal-order
   // panel as its own section between special and GO (no overlap, one screen).
-  const DEAL_H=372,GAP=36,TOTAL=2220+DEAL_H+2*GAP;
+  const DEAL_H=372,GAP=36;
+  // Room mode reserves its own section for the room-code input + Join
+  // between the deal panel and GO. Before this the row sat at bottom:4px
+  // under the fixed setup screen (z-index 50), so it was invisible.
+  const JOIN_H=(setup&&currentMode()==='room')?260:0;
+  const TOTAL=2220+DEAL_H+JOIN_H+(JOIN_H?3:2)*GAP;
   const ss=Math.min(h/TOTAL,(w/1449)*1.1), sl=(w-1449*ss)/2;
   // Fill the whole screen height: spare height (tall phones are width-
   // limited) goes into section gaps + a taller deal panel, never a
@@ -128,11 +134,12 @@ function layout(){
     p.style.cssText=`width:${1449*ss}px;height:${(y1-y0)*ss}px;left:${sl}px;top:${y}px`;
     p.firstChild.style.transform=`scale(${ss},${ss}) translateY(${-y0}px)`;
     y+=(y1-y0)*ss; seg++;
-    if(y1===1820){const dp=$('dealPanel');dp.style.cssText=`left:${sl+100*ss}px;top:${y+gapPx}px;width:${1249*ss}px;height:${dealPx}px;--ds:${ss}`;y+=gapPx+dealPx+gapPx;}
+    if(y1===1820){const dp=$('dealPanel');dp.style.cssText=`left:${sl+100*ss}px;top:${y+gapPx}px;width:${1249*ss}px;height:${dealPx}px;--ds:${ss}`;y+=gapPx+dealPx+gapPx;
+      if(JOIN_H){$('joinRow').style.cssText=`left:${sl+100*ss}px;top:${y}px;width:${1249*ss}px;height:${JOIN_H*ss}px`;y+=JOIN_H*ss+gapPx;}}
   });
 }
 function mark(){
-  const mode=document.querySelector('.mode-tabs .tab.active')?.dataset.mode||'ai';
+  const mode=currentMode();
   q('#fLobby [data-act^="mode:"]').forEach(b=>b.classList.toggle('on',b.dataset.act==='mode:'+mode));
   q('#fSetup [data-act^="size:"],#fSetup [data-act^="special:"],#fSetup [data-act^="deal:"]').forEach(b=>{
     const [k,v]=b.dataset.act.split(':'), on=$(k==='deal'?'dealOrder':k).value===v;
@@ -155,6 +162,10 @@ function sync(){
   const m=$('lobbyMsg')?.textContent.trim()||'';
   if(m&&m!==lastMsg&&lobby) toast(m);
   lastMsg=m; mark();
+  // Setup height depends on mode (room adds the join section), so
+  // relayout whenever setup/mode/viewport changes — not only on resize.
+  const key=setup+'|'+currentMode()+'|'+innerWidth+'x'+innerHeight;
+  if(key!==layoutKey){layoutKey=key;try{layout();}catch(e){}}
 }
 // Tutorial done buttons land here: select the mode and open its setup page
 // (not just the home tab), so Start creates the AI game / room.
