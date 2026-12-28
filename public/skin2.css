@@ -111,3 +111,21 @@ body:not([data-view="home"]) .sign{display:none!important}
   border:3px solid rgba(125,211,252,.85);box-shadow:0 0 22px rgba(0,168,255,.65),inset 0 0 18px rgba(0,168,255,.35);
   display:flex;align-items:center;justify-content:center;pointer-events:none}
 .lang-globe svg{width:82px;height:82px;filter:drop-shadow(0 0 6px rgba(125,211,252,.9))}
+
+/* Bottom nav matches lobby art on every page (2026-12-28):
+   metallic top trim, dividers, pale-blue icons, gold active cell. */
+.bottomnav{padding:0!important;background:linear-gradient(180deg,#12263f,#071426 18%,#050d1c)!important;
+  border-top:2px solid #5b7fa6;box-shadow:0 -2px 0 rgba(245,197,66,.55),0 -10px 24px rgba(0,0,0,.55)}
+.bottomnav::before{content:"";position:absolute;left:0;right:0;top:-2px;height:2px;
+  background:linear-gradient(90deg,var(--gold) 0 18%,transparent 18% 82%,var(--gold) 82%)}
+.bottomnav .navbtn{position:relative;border-radius:0!important;background:transparent!important;
+  color:#a9c6e0!important;min-height:64px;padding:7px 2px calc(7px + env(safe-area-inset-bottom));
+  gap:3px;font-size:14px;font-weight:800;box-shadow:none!important}
+.bottomnav .navbtn+.navbtn{border-left:1px solid rgba(91,127,166,.45)}
+.bottomnav .nav-icon-wrap{display:flex;line-height:0}
+.bottomnav .nav-icon{width:27px;height:27px;fill:currentColor;
+  filter:drop-shadow(0 0 5px rgba(125,211,252,.45))}
+.bottomnav .navbtn.active{color:var(--gold)!important;
+  background:linear-gradient(180deg,rgba(0,120,200,.5),rgba(0,60,120,.35))!important;
+  box-shadow:inset 0 3px 0 var(--gold),inset 0 -18px 24px rgba(0,168,255,.25)!important}
+.bottomnav .navbtn.active .nav-icon{filter:drop-shadow(0 0 7px rgba(245,197,66,.75))}
