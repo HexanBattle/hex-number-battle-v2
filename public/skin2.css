@@ -437,3 +437,11 @@ html[lang="vi"] .tut-banner p{line-height:1.5}
 .tut-tap-label{animation:none}
 .tut-row{align-content:center}
 .scores .mid.tut-hide{display:none!important}
+
+.tut-welcome{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(2,8,20,.78);padding:20px}
+.tut-welcome.hidden{display:none}
+.tut-welcome-card{max-width:340px;width:100%;text-align:center;padding:26px 22px;border:1px solid rgba(255,209,92,.8);border-radius:18px;background:linear-gradient(180deg,#0d2138,#102a47);color:#e2e8f0;box-shadow:0 0 28px rgba(255,209,92,.3)}
+.tut-welcome-icon{font-size:44px}
+.tut-welcome-card h2{margin:8px 0;font-size:22px;color:#ffd15c}
+.tut-welcome-card p{margin:0 0 18px;font-size:15px;line-height:1.5}
+.tut-welcome-card .tut-btn{display:block;width:100%;min-height:44px;margin-top:10px;font-size:16px}

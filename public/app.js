@@ -5,6 +5,7 @@ window.I18N.init();
 const ICONS=window.SpecialIcons; // detailed SVG icons, one colour/glow per card (special-icons.js)
 let mode='room', session=null, state=null, selected=null, poll=null, gameMenuOpen=false;
 let tutorial=null; // client-only guided game: no server, no energy/record/XP/tokens
+const hexReturningPlayer=!!(localStorage.getItem('hexDeviceId')||localStorage.getItem('hexName'));
 let deviceId=localStorage.getItem('hexDeviceId');
 if(!deviceId){deviceId=Math.random().toString(36).slice(2)+Date.now();localStorage.setItem('hexDeviceId',deviceId);}
 $('name').value=localStorage.getItem('hexName')||'';
@@ -30,7 +31,7 @@ function rulesDemo(){
   atk.classList.remove('hex-drop-in');pulse.classList.remove('pulse-ring');
   atk.setAttribute('opacity','0');pulse.setAttribute('opacity','0');
   flips.forEach(g=>{g.classList.remove('flip-anim');
-    g.querySelector('.rflip-img').setAttribute('href','/img/tile-red.webp?v=20261228v54');});
+    g.querySelector('.rflip-img').setAttribute('href','/img/tile-red.webp?v=20261228v55');});
   keeps.forEach(g=>g.classList.remove('keep-pulse'));
   fb.concat(kb).forEach(g=>g.setAttribute('opacity','0'));
   if(stage){stage.textContent=t('rStagePlace');stage.setAttribute('fill','#bae6fd');}
@@ -38,7 +39,7 @@ function rulesDemo(){
   const cells=[...document.querySelectorAll('.rscore-cell')];
   const scoreFlips=[...document.querySelectorAll('.rscore-flip')];
   scoreFlips.forEach(g=>{g.classList.remove('flip-anim');
-    g.querySelector('.rscore-flip-img').setAttribute('href','/img/tile-'+g.dataset.start+'.webp?v=20261228v54');});
+    g.querySelector('.rscore-flip-img').setAttribute('href','/img/tile-'+g.dataset.start+'.webp?v=20261228v55');});
   const moves=[...document.querySelectorAll('.rmove-cell')].sort((a,b)=>a.dataset.move-b.dataset.move);
   const empties=[...document.querySelectorAll('.rscore-empty')];
   const rings=[...document.querySelectorAll('.rcount-ring')];
@@ -65,7 +66,7 @@ function rulesDemo(){
         void g.getBBox;g.classList.add('flip-anim');
         const ring=rings[cells.indexOf(g)];if(ring)ring.classList.add('on');
         rulesTimers.push(setTimeout(()=>{g.querySelector('.rscore-flip-img')
-          .setAttribute('href','/img/tile-'+cell.dataset.owner+'.webp?v=20261228v54');},325));
+          .setAttribute('href','/img/tile-'+cell.dataset.owner+'.webp?v=20261228v55');},325));
       });
       if(scap)scap.textContent=t('rScoreFlipCap',{name:cell.dataset.owner==='blue'?'Blu':'Rex',
         val:cell.dataset.val,flip:cell.dataset.flip,gain:cell.dataset.gain,
@@ -88,7 +89,7 @@ function rulesDemo(){
     if(stage){stage.textContent=t('rStageFlip');stage.setAttribute('fill','#7eeeff');}
     flips.forEach((g,i)=>rulesTimers.push(setTimeout(()=>{
       void g.getBBox;g.classList.add('flip-anim');
-      setTimeout(()=>{g.querySelector('.rflip-img').setAttribute('href','/img/tile-blue.webp?v=20261228v54');
+      setTimeout(()=>{g.querySelector('.rflip-img').setAttribute('href','/img/tile-blue.webp?v=20261228v55');
         if(fb[i])fb[i].setAttribute('opacity','1');},325);
     },i*220)));
   },1900));
@@ -770,7 +771,7 @@ function render(){
     const tileKey=c.owner==='blue'||c.owner==='red'?c.owner
       :c.owner==='neutral'?'bombed-'+(c.prevOwner||'blue'):'empty';
     const tw=Math.sqrt(3)*size*0.98, th=size*2*0.98;
-    const tile=c.owner==='special'?'':`<image class="tile-img" href="/img/${TILE_IMG[tileKey]}.webp?v=20261228v54" x="${(x-tw/2).toFixed(1)}" y="${(y-th/2).toFixed(1)}" width="${tw.toFixed(1)}" height="${th.toFixed(1)}" preserveAspectRatio="none"></image>`;
+    const tile=c.owner==='special'?'':`<image class="tile-img" href="/img/${TILE_IMG[tileKey]}.webp?v=20261228v55" x="${(x-tw/2).toFixed(1)}" y="${(y-th/2).toFixed(1)}" width="${tw.toFixed(1)}" height="${th.toFixed(1)}" preserveAspectRatio="none"></image>`;
     const icon=c.owner==='special'
       ?ICONS.svg(c.copiedSpecial||c.special,{x:(x-tw/2).toFixed(1),y:(y-th/2).toFixed(1),
         width:tw.toFixed(1),height:th.toFixed(1),className:'board-special-icon',faction:c.specialOwner}):'';
@@ -901,7 +902,7 @@ function renderTutorial(){
   if(prog)prog.style.width=Math.round(tutorial.stage/(TUT_STAGES.length-1)*100)+'%';
   const skip=$('tutSkip');
   skip.textContent=st.done?t('tutBackHelp'):t('tutSkip');
-  skip.onclick=()=>exitTutorial('help');
+  skip.onclick=()=>{localStorage.setItem('hexTutorialDone','1');exitTutorial('help');};
   $('tutText').textContent=tutorial.hint||((st.card?t('tutPickPhase')+' ':st.cell?t('tutPlacePhase')+' ':'')+(st.done?t(st.key,{blue:state.scores.blue,red:state.scores.red}):t(st.key)));
   const act=$('tutActions');act.innerHTML='';
   act.className='tut-actions'+(st.next?' tut-okonly':'');
@@ -1264,3 +1265,20 @@ $('roomInfo').addEventListener('click',async()=>{
  catch(e){const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();$('gameMsg').textContent='✓ '+t('room',{code});}
 });
 (function(){const q=new URLSearchParams(location.search).get('room');if(q&&$('joinCode'))$('joinCode').value=q.toUpperCase();})();
+
+// First open: brand-new players get a welcome card into the tutorial;
+// returning players (existing device/name) and anyone who finished or
+// skipped it never see it again. Room-invite links skip it too.
+(function(){
+  const roomLink=new URLSearchParams(location.search).get('room');
+  if(hexReturningPlayer||roomLink||localStorage.getItem('hexTutorialDone'))return;
+  const w=$('tutWelcome');if(!w)return;
+  const sync=()=>{$('tutWelcomeTitle').textContent=t('tutWelcomeTitle');
+    $('tutWelcomeText').textContent=t('tutWelcomeText');
+    $('tutWelcomeStart').textContent=t('tutWelcomeStart');
+    $('tutWelcomeSkip').textContent=t('tutSkip');};
+  sync();window.addEventListener('hex-lang-change',sync);
+  w.classList.remove('hidden');
+  $('tutWelcomeStart').onclick=()=>{w.classList.add('hidden');startTutorial();};
+  $('tutWelcomeSkip').onclick=()=>{localStorage.setItem('hexTutorialDone','1');w.classList.add('hidden');};
+})();
