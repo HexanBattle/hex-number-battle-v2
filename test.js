@@ -57,6 +57,27 @@ const {server,store,PersistentStore,newGame,applyMove,scores,aiMove,_test}=requi
   console.log('unique deck ok');
 }
 
+// deal order: default same; random = same card set, independently shuffled
+{
+  const seq=(g,c)=>[...g.hands[c],...g.decks[c]].map(x=>x.type+':'+(x.value??x.special));
+  const same=newGame({sizeKey:'medium',specialMode:'all',level:10});
+  assert.strictEqual(same.dealOrder,'same','deal order defaults to same');
+  assert.deepStrictEqual(seq(same,'blue'),seq(same,'red'),'same: identical order');
+  let differed=false;
+  for(let i=0;i<20;i++){
+    const g=newGame({sizeKey:'medium',specialMode:'all',level:10,dealOrder:'random'});
+    assert.strictEqual(g.dealOrder,'random');
+    assert.deepStrictEqual(seq(g,'blue').slice().sort(),seq(g,'red').slice().sort(),
+      'random: identical card set both sides');
+    if(seq(g,'blue').join()!==seq(g,'red').join())differed=true;
+  }
+  assert.ok(differed,'random: order can differ between sides');
+  const bogus=newGame({sizeKey:'short',specialMode:'none',dealOrder:'bogus'});
+  assert.strictEqual(bogus.dealOrder,'same','invalid deal order falls back to same');
+  assert.deepStrictEqual(seq(bogus,'blue'),seq(bogus,'red'));
+  console.log('deal order ok');
+}
+
 // wild: occupies non-scoring cell, flips all adjacent unlocked enemy scored tiles
 {
   const g=newGame({sizeKey:'medium',specialMode:'none'});
@@ -1275,6 +1296,31 @@ async function main(){
   hb.forEach((c,i)=>{assert.strictEqual(c.type,gr[i].type);assert.strictEqual(c.value,gr[i].value);assert.strictEqual(c.special,gr[i].special);});
   console.log('identical draw order ok');
 
+  // Host deal-order setting applies to both players (joiner cannot change it).
+  {
+    const h=await post('/api/rooms',{name:'DealHost',deviceId:'deal-host',mode:'room',
+      sizeKey:'medium',specialMode:'all',dealOrder:'random'});
+    assert.strictEqual(h.status,201,JSON.stringify(h.body));
+    assert.strictEqual(h.body.state.dealOrder,'random','host setting stored');
+    const j=await post(`/api/rooms/${h.body.code}/join`,
+      {name:'DealGuest',deviceId:'deal-guest',dealOrder:'same'});
+    assert.strictEqual(j.status,200,JSON.stringify(j.body));
+    assert.strictEqual(j.body.state.dealOrder,'random','joiner follows host setting');
+    const room=store.getRoom(h.body.code);
+    const seq=c=>[...room.game.hands[c],...room.game.decks[c]]
+      .map(x=>x.type+':'+(x.value??x.special));
+    assert.deepStrictEqual(seq('blue').slice().sort(),seq('red').slice().sort(),
+      'random room: identical card set after join rebuild');
+    // AI/local honour the setting too; default stays same.
+    const ai=await post('/api/rooms',{name:'DealAI',deviceId:'deal-ai',mode:'ai',
+      sizeKey:'short',specialMode:'none',dealOrder:'random'});
+    assert.strictEqual(ai.body.state.dealOrder,'random','AI honours deal order');
+    const loc=await post('/api/rooms',{name:'DealLocal',deviceId:'deal-local',mode:'local',
+      sizeKey:'short',specialMode:'none'});
+    assert.strictEqual(loc.body.state.dealOrder,'same','local defaults to same');
+    console.log('deal order room ok');
+  }
+
   // Pool follows the HIGHER player's level (max Lv10), both decks identical.
   {
     const mkGuest=async(deviceId,xp)=>{
@@ -1931,7 +1977,7 @@ async function main(){
       assert.strictEqual((i18nJs.match(new RegExp('"'+k+'":','g'))||[]).length,13,'tutorial key '+k+' in 13 languages');
     assert.ok(appJs.includes('const legal=!tutorial&&selCard'),'tutorial: only target cell gold, no legal glow on all empties');
     assert.ok(appJs.includes('dominant-baseline="central"'),'tutorial cell label inside cell centre');
-    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v58')&&indexHtml2.includes('id="tutProgFill"'),'tutorial banner + progress + v55 cache');
+    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v59')&&indexHtml2.includes('id="tutProgFill"'),'tutorial banner + progress + v55 cache');
     assert.ok(appJs.includes("if($('rTutorialBtn'))$('rTutorialBtn').onclick=()=>startTutorial();"),'tutorial button starts tutorial');
     const tutCode=appJs.slice(appJs.indexOf('// ---- Interactive tutorial'),appJs.indexOf('function copyNeighbours'));
     assert.ok(!tutCode.includes('api('),'tutorial never calls server (no energy/record/XP/tokens)');
@@ -1963,7 +2009,7 @@ async function main(){
     assert.ok(indexHtml2.includes('id="tutWelcome"'),'welcome overlay present');
     assert.strictEqual((i18nJs.match(/"tutWelcomeText": "[^"]*\\n/g)||[]).length,13,'welcome text balanced lines');
     const hexVer=(indexHtml2.match(/<meta name="hex-version" content="([^"]+)">/)||[])[1];
-    assert.strictEqual(hexVer,'20261228v58','version meta single source');
+    assert.strictEqual(hexVer,'20261228v59','version meta single source');
     for(const f of ['skin2.css','i18n.js','special-icons.js','app.js','flow.js'])
       assert.ok(indexHtml2.includes('/'+f+'?v='+hexVer),f+' cache ref syncs with version meta');
     assert.strictEqual((indexHtml2.match(/data-version/g)||[]).length,2,'welcome + home version footers');

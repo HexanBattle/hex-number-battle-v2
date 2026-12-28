@@ -1368,7 +1368,8 @@ function genBoard(size, rng){
   }
   return [...cells.values()].map(c=>({ ...c, owner:null, value:null, locked:false, special:null, specialOwner:null, prevOwner:null }));
 }
-function buildDecks(size, specialMode, level, rng, unlockedSpecials){
+function buildDecks(size, specialMode, level, rng, unlockedSpecials, dealOrder){
+  dealOrder = dealOrder==='random' ? 'random' : 'same';
   const perPlayer = size/2;
   const pool = SPECIAL_POOL.filter(s=>s.unlock<=level ||
     (unlockedSpecials||[]).includes(s.id)).map(s=>s.id);
@@ -1387,16 +1388,22 @@ function buildDecks(size, specialMode, level, rng, unlockedSpecials){
   const template = shuffle(
     [...values.map(v=>({type:'num',value:v})), ...specials.map(s=>({type:'special',special:s}))],
     rng);
-  // identical draw order for both players (fair mode)
-  const mk = color => template.map((c,i)=>({ id:color+'-'+i, ...c }));
-  return { blue: mk('blue'), red: mk('red') };
+  // Deal order (host setting): 'same' (default) = identical draw order;
+  // 'random' = identical card set (same numbers + specials), each side
+  // shuffled independently so only the order differs.
+  const mk = (color, cards) => cards.map((c,i)=>({ id:color+'-'+i, ...c }));
+  if (dealOrder==='random')
+    return { blue: mk('blue', shuffle(template, rng)),
+             red: mk('red', shuffle(template, rng)) };
+  return { blue: mk('blue', template), red: mk('red', template) };
 }
-function newGame({ sizeKey='short', specialMode='random', level=1, firstPlayer='blue', unlockedSpecials }){
+function newGame({ sizeKey='short', specialMode='random', level=1, firstPlayer='blue', unlockedSpecials, dealOrder='same' }){
+  dealOrder = dealOrder==='random' ? 'random' : 'same';
   const size = BOARD_SIZES[sizeKey] || 20;
   const rng = mulberry(crypto.randomInt(2**31));
-  const decks = buildDecks(size, specialMode, level, rng, unlockedSpecials);
+  const decks = buildDecks(size, specialMode, level, rng, unlockedSpecials, dealOrder);
   const game = {
-    size, sizeKey, specialMode, level, firstPlayer, turn:firstPlayer,
+    size, sizeKey, specialMode, dealOrder, level, firstPlayer, turn:firstPlayer,
     cells: genBoard(size, rng),
     hands: { blue:[], red:[] }, decks,
     status:'playing', winner:null, moveNo:0, lastMove:null, awarded:false,
@@ -1696,7 +1703,7 @@ function publicState(room, viewerColor){
     you:viewerColor, spectator,
     spectators:(room.spectators||[]).map(sp=>({name:sp.name})),
     firstPlayer:g.firstPlayer, turn:g.turn, moveNo:g.moveNo,
-    size:g.size, sizeKey:g.sizeKey, specialMode:g.specialMode, level:g.level,
+    size:g.size, sizeKey:g.sizeKey, specialMode:g.specialMode, dealOrder:g.dealOrder||'same', level:g.level,
     cells:g.cells, scores:scores(g), winner:g.winner, gameStatus:g.status,
     hands:{ blue:handFor('blue'), red:handFor('red') },
     deckCounts:{ blue:g.decks.blue.length, red:g.decks.red.length },
@@ -2665,7 +2672,7 @@ const server = http.createServer(async (req,res)=>{
       if (!me) createSession(res, req, acct);
       return acct;
     };
-    const makeRoom=(acct,mode,sizeKey,specialMode)=>{
+    const makeRoom=(acct,mode,sizeKey,specialMode,dealOrder)=>{
       const level=levelFromXp(acct.xp); // server-authoritative; never trust client level
       const code=roomCode();
       const room={ code, mode, status: mode==='room'?'waiting':'playing',
@@ -2673,7 +2680,7 @@ const server = http.createServer(async (req,res)=>{
         players:{ blue:{name:acct.name,accountId:acct.id,token:uid()},
                   red: mode==='ai'?{name:'電腦',accountId:null,token:uid()}
                      : mode==='local'?{name:'紅方（同機）',accountId:null,token:uid()}:null },
-        game:newGame({sizeKey,specialMode,level,unlockedSpecials:acct.unlockedSpecials}),
+        game:newGame({sizeKey,specialMode,level,unlockedSpecials:acct.unlockedSpecials,dealOrder}),
         poolLevel:level,poolUnlocked:(acct.unlockedSpecials||[]).slice(),
         creatorLevel:level,creatorUnlocked:(acct.unlockedSpecials||[]).slice(),
         reveal:{status:'none',requestedBy:null}, joinRequests:[], messages:[], spectators:[] };
@@ -2685,14 +2692,14 @@ const server = http.createServer(async (req,res)=>{
       localRedToken: room.mode==='local'?room.players.red.token:null,
       resumeToken: room.mode==='room'?null:makeResumeToken({
         accountId:acct.id, deviceId:deviceId||null, mode:room.mode,
-        sizeKey:room.game.sizeKey, specialMode:room.game.specialMode }),
+        sizeKey:room.game.sizeKey, specialMode:room.game.specialMode, dealOrder:room.game.dealOrder }),
       account:publicAccount(acct,true), state:publicState(room,'blue') });
     if (p==='/api/rooms' && req.method==='POST'){
       const b=await readBody(req);
       const acct=playerAccount(b);
       if (!spendEnergy(acct)) return send(res,402,{error:'out_of_energy',account:publicAccount(acct)});
       const mode=['room','ai','local'].includes(b.mode)?b.mode:'room';
-      return roomSession(makeRoom(acct,mode,b.sizeKey,b.specialMode),acct,b.deviceId);
+      return roomSession(makeRoom(acct,mode,b.sizeKey,b.specialMode,b.dealOrder),acct,b.deviceId);
     }
     if (p==='/api/rooms/resume' && req.method==='POST'){
       const b=await readBody(req);
@@ -2707,7 +2714,7 @@ const server = http.createServer(async (req,res)=>{
         return send(res,403,{error:'bad_token'});
       store.usedResume.set(payload.jti,payload.exp);
       const acct=playerAccount(b);
-      const room=makeRoom(acct,payload.mode,payload.sizeKey,payload.specialMode);
+      const room=makeRoom(acct,payload.mode,payload.sizeKey,payload.specialMode,payload.dealOrder);
       return roomSession(room,acct,b.deviceId,200);
     }
     const m = p.match(/^\/api\/rooms\/([A-Z0-9]{6})(\/(join|move|rematch|reveal|join-request|join-decision|chat|spectate|spectate-leave))?$/);
@@ -2750,7 +2757,7 @@ const server = http.createServer(async (req,res)=>{
         room.poolUnlocked=[...new Set([...(room.creatorUnlocked||[]),
           ...(acct.unlockedSpecials||[])])];
         room.game=newGame({sizeKey:room.game.sizeKey,
-          specialMode:room.game.specialMode,level:room.poolLevel,
+          specialMode:room.game.specialMode,dealOrder:room.game.dealOrder,level:room.poolLevel,
           firstPlayer:room.game.firstPlayer,unlockedSpecials:room.poolUnlocked});
         room.status='playing';
         for (const other of room.joinRequests||[])
@@ -2842,7 +2849,7 @@ const server = http.createServer(async (req,res)=>{
         room.poolUnlocked=[...new Set([...(room.creatorUnlocked||[]),
           ...(acct.unlockedSpecials||[])])];
         room.game=newGame({sizeKey:room.game.sizeKey,
-          specialMode:room.game.specialMode,level:room.poolLevel,
+          specialMode:room.game.specialMode,dealOrder:room.game.dealOrder,level:room.poolLevel,
           firstPlayer:room.game.firstPlayer,unlockedSpecials:room.poolUnlocked});
         room.status='playing';
         for (const other of room.joinRequests)
@@ -2905,6 +2912,7 @@ const server = http.createServer(async (req,res)=>{
         for (const {acct} of payers) spendEnergy(acct);
         const nextFirst = room.game.firstPlayer==='blue'?'red':'blue';
         room.game=newGame({sizeKey:room.game.sizeKey,specialMode:room.game.specialMode,
+          dealOrder:room.game.dealOrder,
           level:room.poolLevel||room.game.level,firstPlayer:nextFirst,
           unlockedSpecials:room.poolUnlocked||[]});
         room.reveal={status:'none',requestedBy:null}; room.status='playing';
