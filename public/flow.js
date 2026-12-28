@@ -57,18 +57,31 @@ function applyFlowLang(){
   q('[data-flow-placeholder]').forEach(e=>{e.placeholder=flowText(e.dataset.flowPlaceholder);});
   // Shrink long translations inside their art slot instead of overflowing.
   // Measure the outer slot span (inner labels flow inside it, centred).
+  const measure=document.createElement('canvas').getContext('2d');
   q('.screen .st>span').forEach(e=>{
     if(!e.dataset.baseSize)e.dataset.baseSize=parseFloat(getComputedStyle(e).fontSize)||16;
     e.style.fontSize=e.dataset.baseSize+'px';
     const limit=e.clientWidth||parseFloat(e.style.width)||400;
     let size=+e.dataset.baseSize, guard=0;
-    while(e.scrollWidth>limit&&size>18&&guard++<24){size-=2;e.style.fontSize=size+'px';}
+    const isMode=!!e.querySelector('[data-flow="room"],[data-flow="ai"],[data-flow="local"]');
+    const textWidth=()=>{
+      if(!isMode)return e.scrollWidth;
+      const cs=getComputedStyle(e);
+      measure.font=`${cs.fontWeight} ${size}px ${cs.fontFamily}`;
+      // 8px safety each side inside the 320px mode-label slot.
+      return measure.measureText(e.textContent.trim()).width+16;
+    };
+    while(textWidth()>limit&&size>24&&guard++<32){size-=1;e.style.fontSize=size+'px';}
   });
 }
 
 let setup=false, lastMsg='', flowLang='';
 // Home/lobby only: cover the gear baked into the lobby art with a line
 // globe (language), matching the header globe on the home view.
+// Simple lobby life: cropped overlays of the same art float/glow over
+// themselves (masked edges, pedestals stay still), VS lightning pulses.
+q('#fLobby .part.mid .st').forEach(st=>st.insertAdjacentHTML('beforeend',
+  '<div class="hero-anim blu" aria-hidden="true"></div><div class="hero-anim rex" aria-hidden="true"></div><div class="hero-anim vs" aria-hidden="true"></div>'));
 q('#fLobby .st').forEach(st=>st.insertAdjacentHTML('beforeend',
   '<div class="lang-globe" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="1.5"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></svg></div>'));
 function layout(){
