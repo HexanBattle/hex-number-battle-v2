@@ -1,12 +1,12 @@
 'use strict';
 /* Hexa Clash sound effects (v72): Man-approved synthesized WAVs in /sfx/.
-   Basic: select/place/flip/win/lose/draw/click/tutorial-next.
+   Basic: select/place/flip/win/lose/draw/tutorial-next. Generic buttons are silent (Man).
    Specials each own sound (lock = door-lock v2, boost = charge v2):
    lock bomb reverse seal boost weaken wild extra(combo) swap(steal) copy repair.
    WebAudio buffers, lazy-loaded after first user interaction (autoplay policy).
    Mute toggle persisted in localStorage hexSfxMuted. */
 (function(){
-  var NAMES=['select','place','flip','win','lose','draw','click','tutorial-next',
+  var NAMES=['select','place','flip','win','lose','draw','tutorial-next',
     'lock','bomb','reverse','seal','boost','weaken','wild','extra','swap','copy','repair'];
   var muted=false;
   try{muted=localStorage.getItem('hexSfxMuted')==='1';}catch(e){}
@@ -46,16 +46,11 @@
   ['pointerdown','keydown'].forEach(function(ev){
     document.addEventListener(ev,function(){if(!muted)ensure();},{once:true,passive:true});
   });
-  // Generic button click (hand cards + tutorial-next have their own sounds).
-  document.addEventListener('click',function(e){
-    var b=e.target.closest&&e.target.closest('button');
-    if(!b||b.classList.contains('card')||b.classList.contains('tut-ok')||b.id==='sfxBtn')return;
-    play('click');
-  },true);
+  // Generic buttons intentionally silent; only game actions make sounds.
   function initBtn(){
     var b=document.getElementById('sfxBtn');
     if(b&&!b.dataset.sfxBound){b.dataset.sfxBound='1';
-      b.addEventListener('click',function(){setMuted(!muted);if(!muted)play('click');});}
+      b.addEventListener('click',function(){setMuted(!muted);});}
     setMuted(muted);
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',initBtn);
