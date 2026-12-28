@@ -778,7 +778,7 @@ async function main(){
     const rows=[...flowJs.matchAll(/^ (\w+):\[(.*)\],?$/gm)];
     assert.ok(rows.length>=30,'flow i18n rows present');
     for(const [,k,v] of rows)assert.strictEqual((v.match(/'/g)||[]).length,26,k+' has 13 translations');
-    assert.ok(flowJs.includes("addEventListener('hex-lang-change',applyFlowLang)"),'flow labels switch with language');
+    assert.ok(flowJs.includes("addEventListener('hex-lang-change'")&&flowJs.includes('applyFlowLang();}catch'),'flow labels switch with language (guarded)');
     // Battles label starts right of the baked crossed-swords icon
     // (icon ends ~x835 in lobby art) so its first letter is not covered;
     // the narrow slot also keeps it clear of the 5/5 value at x986.
@@ -1979,7 +1979,7 @@ async function main(){
       assert.strictEqual((i18nJs.match(new RegExp('"'+k+'":','g'))||[]).length,13,'tutorial key '+k+' in 13 languages');
     assert.ok(appJs.includes('const legal=!tutorial&&selCard'),'tutorial: only target cell gold, no legal glow on all empties');
     assert.ok(appJs.includes('dominant-baseline="central"'),'tutorial cell label inside cell centre');
-    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v73')&&indexHtml2.includes('id="tutProgFill"'),'tutorial banner + progress + v55 cache');
+    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v75')&&indexHtml2.includes('id="tutProgFill"'),'tutorial banner + progress + v55 cache');
     assert.ok(appJs.includes("if($('rTutorialBtn'))$('rTutorialBtn').onclick=()=>startTutorial();"),'tutorial button starts tutorial');
     const tutCode=appJs.slice(appJs.indexOf('// ---- Interactive tutorial'),appJs.indexOf('function copyNeighbours'));
     assert.ok(!tutCode.includes('api('),'tutorial never calls server (no energy/record/XP/tokens)');
@@ -2020,7 +2020,7 @@ async function main(){
     assert.ok(indexHtml2.includes('id="tutWelcome"'),'welcome overlay present');
     assert.strictEqual((i18nJs.match(/"tutWelcomeText": "[^"]*\\n/g)||[]).length,13,'welcome text balanced lines');
     const hexVer=(indexHtml2.match(/<meta name="hex-version" content="([^"]+)">/)||[])[1];
-    assert.strictEqual(hexVer,'20261228v73','version meta single source');
+    assert.strictEqual(hexVer,'20261228v75','version meta single source');
     for(const f of ['skin2.css','i18n.js','special-icons.js','app.js','flow.js'])
       assert.ok(indexHtml2.includes('/'+f+'?v='+hexVer),f+' cache ref syncs with version meta');
     assert.strictEqual((indexHtml2.match(/data-version/g)||[]).length,2,'welcome + home version footers');
@@ -2094,7 +2094,7 @@ a.ok(css.includes('.tut-btn:not(.primary)')&&css.includes('border:2px solid #67e
 // v72 SFX: Man-approved sounds, per-special, mute persisted
 {
   const fs=require('fs'),crypto=require('crypto');
-  const names=['select','place','flip','win','lose','draw','click','tutorial-next',
+  const names=['select','place','flip','win','lose','draw','tutorial-next',
     'lock','bomb','reverse','seal','boost','weaken','wild','extra','swap','copy','repair'];
   for(const n of names){
     const buf=fs.readFileSync('public/sfx/'+n+'.wav');
@@ -2107,8 +2107,31 @@ a.ok(css.includes('.tut-btn:not(.primary)')&&css.includes('border:2px solid #67e
   const sfx=fs.readFileSync('public/sfx.js','utf8'),app=fs.readFileSync('public/app.js','utf8'),
     idx=fs.readFileSync('public/index.html','utf8');
   assert.ok(sfx.includes("localStorage.getItem('hexSfxMuted')")&&sfx.includes('AudioContext'),'mute persisted + WebAudio');
-  assert.ok(idx.includes('id="sfxBtn"')&&idx.includes('/sfx.js?v=20261228v73'),'mute button + sfx script');
+  assert.ok(idx.includes('id="sfxBtn"')&&idx.includes('/sfx.js?v=20261228v75'),'mute button + sfx script');
   for(const hook of ["sfx('select')","sfx('flip',140)","sfx('tutorial-next')",
     "card.special:'place'","state.lastMove.card","'win':'lose'"])
     assert.ok(app.includes(hook),'sfx hook '+hook);
+}
+
+
+// v74 language/boot recovery: corrupt hexLang or failed script must not brick entry
+{
+  const fs=require('fs');
+  const idx=fs.readFileSync('public/index.html','utf8');
+  const i18n=fs.readFileSync('public/i18n.js','utf8');
+  const flow=fs.readFileSync('public/flow.js','utf8');
+  const app=fs.readFileSync('public/app.js','utf8');
+  assert.ok(idx.includes('id="splash"')&&idx.includes('onclick="this.remove()"'),'splash dismissible without flow.js');
+  assert.ok(idx.includes('__hexFlowReady')&&idx.includes("localStorage.removeItem('hexLang')"),'boot watchdog clears corrupt lang + splash');
+  assert.ok(i18n.includes('if(saved&&!valid)')&&i18n.includes("setLanguage('zh-HK')"),'corrupt saved language fallback');
+  assert.ok(i18n.includes('finally{closeLangPicker();}'),'language dialog always closes');
+  assert.ok(flow.includes('window.__hexFlowReady=true')&&flow.includes("typeof currentUser!=='undefined'"),'flow ready flag + missing-app guards');
+  assert.ok(app.includes('try{window.I18N.init();}catch(e)'),'i18n init guarded');
+}
+
+// v75 generic buttons silent, game sounds kept
+{
+  const fs=require('fs'); const sfx=fs.readFileSync('public/sfx.js','utf8');
+  assert.ok(!sfx.includes("play('click')")&&!sfx.includes(",'click'"),'generic button click sound removed');
+  assert.ok(sfx.includes("'select'")&&sfx.includes("'tutorial-next'"),'game sounds kept');
 }
