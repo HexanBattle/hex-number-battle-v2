@@ -121,7 +121,7 @@ body:not([data-view="home"]) .sign{display:none!important}
    made the bar taller/bigger than home on shorter viewports (home shrinks
    with height, other pages did not) — one shared scale for all 5 pages. */
 :root{--navbox:min(100vw,480px);
-  --navs:min(calc(100dvh/2576),calc(var(--navbox)*1.1/1449));
+  --navs:min(calc(100svh/2576),calc(var(--navbox)*1.1/1449));
   --navw:calc(1449*var(--navs));--navh:calc(266*var(--navs))}
 .bottomnav{
   left:50%;right:auto;width:var(--navbox);transform:translateX(-50%);
@@ -155,6 +155,8 @@ body:not([data-view="home"]) .sign{display:none!important}
   bottom:calc(28*var(--navs));text-align:center;
   transform:translateX(calc(-50% + (var(--i) - 2)*(var(--navw) - var(--navbox))/5));
   font-size:calc(40*var(--navs))!important;line-height:1.4!important;white-space:nowrap;overflow:visible}
+html,body{overscroll-behavior:none}
+body[data-view="home"]:not(.in-game){height:100svh;overflow:hidden;position:fixed;inset:0;width:100%}
 body{padding-bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 10px)}
 
 /* Plain number tiles: clear solid centre, faction border only.

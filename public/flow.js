@@ -99,7 +99,7 @@ q('#fLobby .st').forEach(st=>st.insertAdjacentHTML('beforeend',
 function layout(){
   // 設計圖係 1449x2576 (9:16)，手機通常更高：唔好上下留黑邊。
   // 闊度最多裁 10% 兩邊，中段再輕微拉高填滿剩餘高度，熱區同圖一齊變形所以仍然對位。
-  const w=Math.min(innerWidth,480), h=innerHeight;
+  const w=Math.min(innerWidth,480); const probe=document.createElement('div');probe.style.cssText='position:fixed;height:100svh;width:0;visibility:hidden';document.body.appendChild(probe);const h=probe.offsetHeight||innerHeight;probe.remove(); // svh stable: toolbar show/hide no resize
   const s=Math.min(h/2576,(w/1449)*1.1), left=(innerWidth-1449*s)/2;
   const topH=300*s, botH=(2576-2310)*s;
   q('.part:not(.setup-part)').forEach(p=>{
