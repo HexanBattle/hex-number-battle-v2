@@ -126,6 +126,9 @@ function sync(){
   if(m&&m!==lastMsg&&lobby) toast(m);
   lastMsg=m; mark();
 }
+// Tutorial done buttons land here: select the mode and open its setup page
+// (not just the home tab), so Start creates the AI game / room.
+window.hexGoSetup=m=>{document.querySelector(`.mode-tabs [data-mode="${m}"]`)?.click();setup=true;sync();};
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]'); if(!b) return;
   const [a,v]=b.dataset.act.split(':');

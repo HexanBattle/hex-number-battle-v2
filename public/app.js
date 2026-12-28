@@ -30,7 +30,7 @@ function rulesDemo(){
   atk.classList.remove('hex-drop-in');pulse.classList.remove('pulse-ring');
   atk.setAttribute('opacity','0');pulse.setAttribute('opacity','0');
   flips.forEach(g=>{g.classList.remove('flip-anim');
-    g.querySelector('.rflip-img').setAttribute('href','/img/tile-red.webp?v=20261228v50');});
+    g.querySelector('.rflip-img').setAttribute('href','/img/tile-red.webp?v=20261228v52');});
   keeps.forEach(g=>g.classList.remove('keep-pulse'));
   fb.concat(kb).forEach(g=>g.setAttribute('opacity','0'));
   if(stage){stage.textContent=t('rStagePlace');stage.setAttribute('fill','#bae6fd');}
@@ -38,7 +38,7 @@ function rulesDemo(){
   const cells=[...document.querySelectorAll('.rscore-cell')];
   const scoreFlips=[...document.querySelectorAll('.rscore-flip')];
   scoreFlips.forEach(g=>{g.classList.remove('flip-anim');
-    g.querySelector('.rscore-flip-img').setAttribute('href','/img/tile-'+g.dataset.start+'.webp?v=20261228v50');});
+    g.querySelector('.rscore-flip-img').setAttribute('href','/img/tile-'+g.dataset.start+'.webp?v=20261228v52');});
   const moves=[...document.querySelectorAll('.rmove-cell')].sort((a,b)=>a.dataset.move-b.dataset.move);
   const empties=[...document.querySelectorAll('.rscore-empty')];
   const rings=[...document.querySelectorAll('.rcount-ring')];
@@ -65,7 +65,7 @@ function rulesDemo(){
         void g.getBBox;g.classList.add('flip-anim');
         const ring=rings[cells.indexOf(g)];if(ring)ring.classList.add('on');
         rulesTimers.push(setTimeout(()=>{g.querySelector('.rscore-flip-img')
-          .setAttribute('href','/img/tile-'+cell.dataset.owner+'.webp?v=20261228v50');},325));
+          .setAttribute('href','/img/tile-'+cell.dataset.owner+'.webp?v=20261228v52');},325));
       });
       if(scap)scap.textContent=t('rScoreFlipCap',{name:cell.dataset.owner==='blue'?'Blu':'Rex',
         val:cell.dataset.val,flip:cell.dataset.flip,gain:cell.dataset.gain,
@@ -88,7 +88,7 @@ function rulesDemo(){
     if(stage){stage.textContent=t('rStageFlip');stage.setAttribute('fill','#7eeeff');}
     flips.forEach((g,i)=>rulesTimers.push(setTimeout(()=>{
       void g.getBBox;g.classList.add('flip-anim');
-      setTimeout(()=>{g.querySelector('.rflip-img').setAttribute('href','/img/tile-blue.webp?v=20261228v50');
+      setTimeout(()=>{g.querySelector('.rflip-img').setAttribute('href','/img/tile-blue.webp?v=20261228v52');
         if(fb[i])fb[i].setAttribute('opacity','1');},325);
     },i*220)));
   },1900));
@@ -769,19 +769,21 @@ function render(){
     const tileKey=c.owner==='blue'||c.owner==='red'?c.owner
       :c.owner==='neutral'?'bombed-'+(c.prevOwner||'blue'):'empty';
     const tw=Math.sqrt(3)*size*0.98, th=size*2*0.98;
-    const tile=c.owner==='special'?'':`<image class="tile-img" href="/img/${TILE_IMG[tileKey]}.webp?v=20261228v50" x="${(x-tw/2).toFixed(1)}" y="${(y-th/2).toFixed(1)}" width="${tw.toFixed(1)}" height="${th.toFixed(1)}" preserveAspectRatio="none"></image>`;
+    const tile=c.owner==='special'?'':`<image class="tile-img" href="/img/${TILE_IMG[tileKey]}.webp?v=20261228v52" x="${(x-tw/2).toFixed(1)}" y="${(y-th/2).toFixed(1)}" width="${tw.toFixed(1)}" height="${th.toFixed(1)}" preserveAspectRatio="none"></image>`;
     const icon=c.owner==='special'
       ?ICONS.svg(c.copiedSpecial||c.special,{x:(x-tw/2).toFixed(1),y:(y-th/2).toFixed(1),
         width:tw.toFixed(1),height:th.toFixed(1),className:'board-special-icon',faction:c.specialOwner}):'';
     const legal=selCard&&c.owner===null?' legal':'';
     const tutGlow=tutorial&&tutorial.targetCell&&tutorial.targetCell[0]===c.q&&tutorial.targetCell[1]===c.r?' tut-glow-cell':'';
+    const tutOpp=tutorial&&tutorial.oppCell&&tutorial.oppCell[0]===c.q&&tutorial.oppCell[1]===c.r?' tut-opp-cell':'';
     const target=isTarget(c)?' effect-target':'';
     const last=state.lastMove&&state.lastMove.q===c.q&&state.lastMove.r===c.r;
-    return `<g class="hex ${cls}${legal}${target}${tutGlow}${last?' last':''}" data-q="${c.q}" data-r="${c.r}">
+    return `<g class="hex ${cls}${legal}${target}${tutGlow}${tutOpp}${last?' last':''}" data-q="${c.q}" data-r="${c.r}">
       <polygon class="cell-hit" points="${hexPoints(x,y,size-1)}"></polygon>${tile}
       ${c.owner==='sealed'?`<polygon class="sealed-veil" points="${hexPoints(x,y,size*0.97)}"></polygon>`:''}
       ${legal?`<polygon class="legal-ring" points="${hexPoints(x,y,size*0.94)}"></polygon>`:''}
       ${tutGlow?`<polygon class="tut-ring" points="${hexPoints(x,y,size*0.9)}"></polygon><text class="tut-cell-label" x="${x}" y="${y-size-6}" text-anchor="middle">${t('tutTapCell')}</text>`:''}
+      ${tutOpp?`<polygon class="tut-ring opp" points="${hexPoints(x,y,size*0.9)}"></polygon><text class="tut-cell-label opp" x="${x}" y="${y-size-6}" text-anchor="middle">${t('tutOppCell')}</text>`:''}
       ${target?`<polygon class="target-ring" points="${hexPoints(x,y,size*0.88)}"></polygon>`:''}
       ${last?`<polygon class="last-ring" points="${hexPoints(x,y,size*0.86)}"></polygon><circle class="last-dot" cx="${(x+size*0.5).toFixed(1)}" cy="${(y-size*0.6).toFixed(1)}" r="${(size*0.11).toFixed(1)}"></circle>`:''}
       ${icon}${label!==null&&label!==''?`<text x="${x}" y="${y}" style="font-size:${(size*0.66).toFixed(1)}px;stroke-width:${(size*0.048).toFixed(2)}px">${label}</text>`:''}
@@ -799,7 +801,7 @@ function render(){
   $('hand').innerHTML='';
   hand.forEach(card=>{
     const b=document.createElement('button');
-    b.className='card'+(mine==='red'?' redturn':'')+(card.type==='special'?' special-card':' number-card')+(selected===card.id?' selected':'')+(tutorial&&tutorial.targetCard===card.id?' tut-glow-card':'')+(tutorial&&tutorial.targetCard&&tutorial.targetCard!==card.id?' tut-dim':'')+(tutorial&&selected===card.id?' tut-selected':'');
+    b.className='card'+(mine==='red'?' redturn':'')+(card.type==='special'?' special-card':' number-card')+(selected===card.id?' selected':'')+(tutorial&&tutorial.targetCard===card.id?' tut-glow-card':'')+(tutorial&&(tutorial.targetCard||tutorial.targetCell||tutorial.oppCell)&&tutorial.targetCard!==card.id&&selected!==card.id?' tut-dim':'')+(tutorial&&selected===card.id?' tut-selected':'');
     b.dataset.cardId=card.id;
     if(card.type==='special')b.innerHTML=ICONS.svg(card.special,{className:'special-icon',faction:mine});
     else b.textContent=card.value;
@@ -817,25 +819,32 @@ function render(){
 }
 
 // ---- Interactive tutorial (client-only, 2026-12-28) ----
-// A scripted 12-cell board reusing the real game screen. It never calls
-// the server, so it cannot deduct battle counts or touch record/XP/tokens.
-// Board: blue 7/4/6 (17) vs red 3/9/5/8 (25). Player: 5 flips red 3
-// (9 bigger, 5 ties: neither flips) -> 25/22; Bomb greys blue 6 + red 5/8
-// -> 19/9; 10 -> 29/9; opponent 6 flips blue 5 -> 24/20;
-// 2 fills -> 26/20 blue wins. Done text reads state.scores, never hardcoded.
+// Scripted 12-cell board reusing the real game screen; never calls the
+// server, so no battle count / record / XP / tokens are touched.
+// Approved standalone design: guided moves, player and opponent alternate.
+// Start blue 7+6=13 vs red 3+9+5=17. Player 5 flips red 3 (red 9 bigger,
+// red 5 ties: neither flips) 21/14; opponent 4 flips blue 3 -> 18/21;
+// Bomb greys blue 6 + red 5 -> 12/16; opponent 7 -> 12/23; player 10
+// flips red 4+3 -> 29/16; opponent 6 flips blue 4 -> 25/26; player 2
+// fills the board -> 27/26 blue wins. Done text reads live state.scores.
 const TUT_STAGES=[
  {key:'tutPick',card:'tut5'},
  {key:'tutPlace',cell:[2,0]},
  {key:'tutFlip',next:true},
- {key:'tutKeep',next:true},
+ {key:'tutOpp4',auto:{cell:[0,1],value:4}},
+ {key:'tutOpp4Done',next:true},
  {key:'tutBombPick',card:'tutBomb'},
  {key:'tutBombPlace',cell:[2,2]},
  {key:'tutBombDone',next:true},
+ {key:'tutOpp7',auto:{cell:[3,2],value:7}},
+ {key:'tutOpp7Done',next:true},
  {key:'tutFillPick',card:'tut10'},
  {key:'tutFillPlace',cell:[1,1]},
- {key:'tutOpp',auto:true},
+ {key:'tutFillFlip',next:true},
+ {key:'tutOpp6',auto:{cell:[0,2],value:6}},
+ {key:'tutOpp6Done',next:true},
  {key:'tutLastPick',card:'tut2'},
- {key:'tutLastPlace',cell:[0,2]},
+ {key:'tutLastPlace',cell:[3,1]},
  {key:'tutDone',done:true}];
 function tutCell(q,r,owner,value){return {q,r,owner:owner??null,value:value??null};}
 function tutScores(){
@@ -844,6 +853,7 @@ function tutScores(){
 }
 function startTutorial(){
   clearInterval(poll);
+  if(tutorial&&tutorial.timer)clearTimeout(tutorial.timer);
   session={code:'TUTORIAL',color:'blue',token:null};
   state={mode:'tutorial',code:'TUTORIAL',size:12,status:'playing',gameStatus:'playing',
     turn:'blue',winner:null,lastMove:null,spectators:[],joinRequests:[],messages:[],
@@ -855,11 +865,11 @@ function startTutorial(){
     deckCounts:{blue:0,red:0},
     reveal:{status:'none',requestedBy:null},
     cells:[tutCell(0,0,'blue',7),tutCell(1,0,'red',3),tutCell(2,0),tutCell(3,0,'red',9),
-      tutCell(0,1,'blue',4),tutCell(1,1),tutCell(2,1,'red',5),tutCell(3,1),
-      tutCell(0,2),tutCell(1,2,'blue',6),tutCell(2,2),tutCell(3,2,'red',8)],
-    scores:{blue:17,red:25}};
+      tutCell(0,1),tutCell(1,1),tutCell(2,1,'red',5),tutCell(3,1),
+      tutCell(0,2),tutCell(1,2,'blue',6),tutCell(2,2),tutCell(3,2)],
+    scores:{blue:13,red:17}};
   selected=null;gameMenuOpen=false;
-  tutorial={stage:0,targetCard:'tut5',targetCell:null,hint:null,timer:null};
+  tutorial={stage:0,targetCard:'tut5',targetCell:null,oppCell:null,hint:null,timer:null,autoStage:-1};
   $('lobby').classList.add('hidden');$('game').classList.remove('hidden');
   document.body.classList.add('in-game');
   $('gameMsg').textContent='';
@@ -875,28 +885,37 @@ function exitTutorial(view){
   showView(view||'help');
 }
 function tutStage(){return TUT_STAGES[tutorial.stage];}
+function tutAdvance(){tutorial.hint=null;tutorial.stage++;render();renderTutorial();tutScheduleAuto();}
 function renderTutorial(){
   if(!tutorial)return;
   const st=tutStage();
   tutorial.targetCard=st.card||null;
   tutorial.targetCell=st.cell||null;
+  tutorial.oppCell=st.auto?st.auto.cell:null;
   const b=$('tutBanner');b.classList.remove('hidden');
-  $('tutTitle').textContent=t('tutTitle');
+  b.classList.toggle('tut-done',!!st.done);
+  $('tutTitle').textContent='🎓 '+t('tutTitle');
   $('tutFree').textContent=t('tutFree');
+  const prog=$('tutProgFill');
+  if(prog)prog.style.width=Math.round(tutorial.stage/(TUT_STAGES.length-1)*100)+'%';
   const skip=$('tutSkip');
   skip.textContent=st.done?t('tutBackHelp'):t('tutSkip');
   skip.onclick=()=>exitTutorial('help');
   $('tutText').textContent=tutorial.hint||((st.card?t('tutPickPhase')+' ':st.cell?t('tutPlacePhase')+' ':'')+(st.done?t(st.key,{blue:state.scores.blue,red:state.scores.red}):t(st.key)));
   const act=$('tutActions');act.innerHTML='';
+  act.className='tut-actions'+(st.next?' tut-okonly':'');
   const mk=(label,fn,cls)=>{const btn=document.createElement('button');btn.type='button';
     btn.className='tut-btn '+(cls||'');btn.textContent=label;btn.onclick=fn;act.appendChild(btn);};
-  if(st.next)mk('OK',()=>{tutorial.hint=null;tutorial.stage++;render();renderTutorial();},'primary');
+  if(st.next)mk('OK',()=>tutAdvance(),'primary tut-ok');
   if(st.done){
+    // Done destinations: AI/room open that mode's setup page (map size +
+    // specials; room also shows the join row) where Start creates the
+    // game/room; replay restarts; top-right button returns to How to play.
     mk(t('tutPlayAI'),()=>{exitTutorial('home');
-      const el=document.querySelector('[data-mode="ai"]');if(el)el.click();},'primary');
+      if(window.hexGoSetup)window.hexGoSetup('ai');},'primary tut-third');
     mk(t('tutPlayRoom'),()=>{exitTutorial('home');
-      const el=document.querySelector('[data-mode="room"]');if(el)el.click();});
-    mk(t('tutBackHelp'),()=>exitTutorial('help'));
+      if(window.hexGoSetup)window.hexGoSetup('room');},'tut-third');
+    mk(t('tutAgain'),()=>startTutorial(),'tut-third');
   }
   if(state)render(); // glow targets just set above
 }
@@ -904,10 +923,12 @@ function tutWrong(key){tutorial.hint=t(key);renderTutorial();
   const b=$('tutBanner');b.classList.remove('tut-shake');void b.offsetWidth;b.classList.add('tut-shake');}
 function tutorialPick(card){
   const st=tutStage();
+  if(st.auto)return tutWrong('tutWaitOpp');
   if(st.card&&card.id!==st.card)return tutWrong('tutWrongCard');
-  if(!st.card&&!st.cell)return tutWrong('tutWrongCard');
+  if(st.cell)return tutWrong('tutWrongCell');
+  if(!st.card)return tutWrong('tutWrongCard');
   tutorial.hint=null;selected=card.id;
-  if(st.card)tutorial.stage++;
+  tutorial.stage++;
   render();renderTutorial();
 }
 function tutNeighbours(q,r){
@@ -916,6 +937,7 @@ function tutNeighbours(q,r){
 }
 function tutorialPlace(q,r){
   const st=tutStage();
+  if(st.auto)return tutWrong('tutWaitOpp');
   if(!st.cell||st.cell[0]!==q||st.cell[1]!==r)return tutWrong('tutWrongCell');
   const card=state.hands.blue.find(c=>c.id===selected);
   if(!card)return tutWrong('tutWrongCard');
@@ -938,17 +960,22 @@ function tutorialPlace(q,r){
     state.gameStatus='finished';state.winner=state.scores.blue===state.scores.red?'draw':state.scores.blue>state.scores.red?'blue':'red';
     localStorage.setItem('hexTutorialDone','1');
   }
-  render();renderTutorial();
-  if(tutStage().auto){
-    tutorial.timer=setTimeout(()=>{
-      if(!tutorial)return;
-      const c=state.cells.find(x=>x.q===3&&x.r===1);
-      c.owner='red';c.value=6;state.lastMove={q:3,r:1};
-      for(const n of tutNeighbours(3,1))
-        if(n.owner==='blue'&&6>n.value)n.owner='red'; // opponent flips by same rule
-      tutScores();tutorial.stage++;render();renderTutorial();
-    },1400);
-  }
+  render();renderTutorial();tutScheduleAuto();
+}
+function tutScheduleAuto(){
+  const st=tutStage();
+  if(!st||!st.auto||tutorial.autoStage===tutorial.stage)return;
+  tutorial.autoStage=tutorial.stage;
+  const stageAt=tutorial.stage;
+  tutorial.timer=setTimeout(()=>{
+    if(!tutorial||tutorial.stage!==stageAt)return;
+    const [q,r]=st.auto.cell;
+    const c=state.cells.find(x=>x.q===q&&x.r===r);
+    c.owner='red';c.value=st.auto.value;state.lastMove={q,r};
+    for(const n of tutNeighbours(q,r))
+      if(n.owner==='blue'&&st.auto.value>n.value)n.owner='red'; // opponent flips by same rule
+    tutScores();tutorial.stage++;render();renderTutorial();
+  },1600);
 }
 
 function copyNeighbours(q,r){
