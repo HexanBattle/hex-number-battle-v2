@@ -37,6 +37,9 @@ const FLOW_ROWS={
  noneHint:['只用數字牌','只用數字牌','Numbers only','数字のみ','숫자만','只用数字牌','Solo números','Só números','Nombres seulement','Nur Zahlen','ตัวเลขเท่านั้น','Chỉ thẻ số','Angka saja'],
  dealOrder:['發牌順序','發牌順序','Deal order','配る順番','카드 순서','发牌顺序','Orden de reparto','Ordem das cartas','Ordre des cartes','Kartenfolge','ลำดับไพ่','Thứ tự chia bài','Urutan kartu'],
  dealSame:['相同','相同','Same','同じ','같음','相同','Igual','Igual','Identique','Gleich','เหมือนกัน','Giống nhau','Sama'],
+ dealHint:['雙方牌一樣，揀順序','雙方牌一樣，選順序','Same cards — pick the order','同じカード、順番を選ぶ','같은 카드, 순서 선택','双方牌一样，选顺序','Mismas cartas, elige el orden','Mesmas cartas, escolha a ordem','Mêmes cartes, choisissez l’ordre','Gleiche Karten, Reihenfolge wählen','ไพ่เหมือนกัน เลือกลำดับ','Bài giống nhau, chọn thứ tự','Kartu sama, pilih urutan'],
+ dealSameHint:['同一順序','同一順序','Same sequence','同じ順番','같은 순서','同一顺序','Misma secuencia','Mesma sequência','Même séquence','Gleiche Reihenfolge','ลำดับเดียวกัน','Cùng thứ tự','Urutan sama'],
+ dealRandomHint:['順序唔同','順序不同','Different order','順番は別','순서 다름','顺序不同','Orden distinto','Ordem diferente','Ordre différent','Andere Reihenfolge','ลำดับต่างกัน','Thứ tự khác','Urutan berbeda'],
  dealRandom:['各自隨機','各自隨機','Each shuffled','各自シャッフル','각자 섞음','各自随机','Cada uno mezclado','Cada um embaralhado','Chacun mélangé','Je getrennt gemischt','สุ่มแยกกัน','Mỗi bên xáo riêng','Masing-masing acak'],
  confirm:['確認開局','確認開局','Confirm & play','対戦開始','대전 시작','确认开局','Confirmar y jugar','Confirmar e jogar','Confirmer et jouer','Bestätigen & spielen','ยืนยันเริ่มเกม','Xác nhận chơi','Konfirmasi & main'],
  recommended:['推薦','推薦','Recommended','おすすめ','추천','推荐','Recomendado','Recomendado','Recommandé','Empfohlen','แนะนำ','Đề xuất','Disarankan'],
@@ -58,9 +61,10 @@ function flowText(key,vars){
 function applyFlowLang(){
   q('[data-flow]').forEach(e=>{e.textContent=flowText(e.dataset.flow);});
   // Deal-order pills: shrink long translations to fit the pill, no overflow.
-  q('.deal-btn').forEach(e=>{
-    let size=42; e.style.fontSize=size+'px';
-    while(e.scrollWidth>e.clientWidth&&size>24){size-=1;e.style.fontSize=size+'px';}
+  // Deal panel: shrink long translations inside title/hint/buttons.
+  q('#dealPanel .deal-head span,#dealPanel .deal-hint span,#dealPanel .deal-btn span,#dealPanel .deal-btn small').forEach(e=>{
+    e.style.fontSize=''; let size=parseFloat(getComputedStyle(e).fontSize)||16, guard=0;
+    while(e.scrollWidth>e.parentElement.clientWidth&&size>9&&guard++<40){size-=0.5;e.style.fontSize=size+'px';}
   });
   q('[data-flow-placeholder]').forEach(e=>{e.placeholder=flowText(e.dataset.flowPlaceholder);});
   // Shrink long translations inside their art slot instead of overflowing.
@@ -98,7 +102,7 @@ function layout(){
   const w=Math.min(innerWidth,480), h=innerHeight;
   const s=Math.min(h/2576,(w/1449)*1.1), left=(innerWidth-1449*s)/2;
   const topH=300*s, botH=(2576-2310)*s;
-  q('.part').forEach(p=>{
+  q('.part:not(.setup-part)').forEach(p=>{
     const y0=+p.dataset.y0,y1=+p.dataset.y1, c=p.classList;
     let height=(y1-y0)*s, top=(h-2576*s)/2, sy=s;
     if(c.contains('top')) top=0;
@@ -107,6 +111,18 @@ function layout(){
     else if(c.contains('all')){ top=0; height=h; sy=h/2576; }
     p.style.cssText=`width:${1449*s}px;height:${height}px;left:${left}px;top:${top}px`;
     p.firstChild.style.transform=`scale(${s},${sy}) translateY(${-y0}px)`;
+  });
+  // Setup: art sliced into board / special / GO segments with the deal-order
+  // panel as its own section between special and GO (no overlap, one screen).
+  const DEAL_H=372,GAP=36,TOTAL=2220+DEAL_H+2*GAP;
+  const ss=Math.min(h/TOTAL,(w/1449)*1.1), sl=(innerWidth-1449*ss)/2;
+  let y=(h-TOTAL*ss)/2;
+  q('#fSetup .setup-part').forEach(p=>{
+    const y0=+p.dataset.y0,y1=+p.dataset.y1;
+    p.style.cssText=`width:${1449*ss}px;height:${(y1-y0)*ss}px;left:${sl}px;top:${y}px`;
+    p.firstChild.style.transform=`scale(${ss},${ss}) translateY(${-y0}px)`;
+    y+=(y1-y0)*ss;
+    if(y1===1820){const dp=$('dealPanel');dp.style.cssText=`left:${sl+100*ss}px;top:${y+GAP*ss}px;width:${1249*ss}px;height:${DEAL_H*ss}px;--ds:${ss}`;y+=(GAP+DEAL_H+GAP)*ss;}
   });
 }
 function mark(){
