@@ -512,16 +512,26 @@ $('rematchBtn').onclick=async()=>{
     }else $('gameMsg').textContent=friendlyError(e.message);
   }finally{ $('rematchBtn').disabled=false; }
 };
-$('revealBtn').onclick=async()=>{
-  if(isSpectator())return;
+async function sendReveal(op){
   try{
-    let op='request';
-    if(state.reveal.status==='requested'&&state.reveal.requestedBy!==myColor()) op='accept';
-    else if(state.reveal.status==='requested') op='cancel';
     const d=await api(`/api/rooms/${session.code}/reveal`,{token:currentToken(),op});
     state=d.state;render();
   }catch(e){$('gameMsg').textContent=t('revealFail',{msg:friendlyError(e.message)});}
+}
+$('revealBtn').onclick=()=>{
+  if(isSpectator())return;
+  let op='request';
+  if(state.reveal.status==='requested'&&state.reveal.requestedBy!==myColor()) op='accept';
+  else if(state.reveal.status==='requested') op='cancel';
+  if(op!=='request'){sendReveal(op);return;}
+  // Explain first: opponent must consent, charge only after consent.
+  $('revealBody').textContent=t((currentUser&&currentUser.revealCredits>0)?'revealConfirmBodyFree':'revealConfirmBody');
+  const dlg=$('revealDialog');
+  if(dlg&&dlg.showModal){if(!dlg.open)dlg.showModal();}
+  else if(confirm($('revealBody').textContent))sendReveal('request');
 };
+$('revealCancel').onclick=()=>$('revealDialog').close();
+$('revealConfirm').onclick=()=>{$('revealDialog').close();sendReveal('request');};
 
 function hexPoints(cx,cy,size){
   const pts=[];
