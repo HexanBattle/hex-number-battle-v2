@@ -1977,7 +1977,7 @@ async function main(){
       assert.strictEqual((i18nJs.match(new RegExp('"'+k+'":','g'))||[]).length,13,'tutorial key '+k+' in 13 languages');
     assert.ok(appJs.includes('const legal=!tutorial&&selCard'),'tutorial: only target cell gold, no legal glow on all empties');
     assert.ok(appJs.includes('dominant-baseline="central"'),'tutorial cell label inside cell centre');
-    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v69')&&indexHtml2.includes('id="tutProgFill"'),'tutorial banner + progress + v55 cache');
+    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v70')&&indexHtml2.includes('id="tutProgFill"'),'tutorial banner + progress + v55 cache');
     assert.ok(appJs.includes("if($('rTutorialBtn'))$('rTutorialBtn').onclick=()=>startTutorial();"),'tutorial button starts tutorial');
     const tutCode=appJs.slice(appJs.indexOf('// ---- Interactive tutorial'),appJs.indexOf('function copyNeighbours'));
     assert.ok(!tutCode.includes('api('),'tutorial never calls server (no energy/record/XP/tokens)');
@@ -2018,7 +2018,7 @@ async function main(){
     assert.ok(indexHtml2.includes('id="tutWelcome"'),'welcome overlay present');
     assert.strictEqual((i18nJs.match(/"tutWelcomeText": "[^"]*\\n/g)||[]).length,13,'welcome text balanced lines');
     const hexVer=(indexHtml2.match(/<meta name="hex-version" content="([^"]+)">/)||[])[1];
-    assert.strictEqual(hexVer,'20261228v69','version meta single source');
+    assert.strictEqual(hexVer,'20261228v70','version meta single source');
     for(const f of ['skin2.css','i18n.js','special-icons.js','app.js','flow.js'])
       assert.ok(indexHtml2.includes('/'+f+'?v='+hexVer),f+' cache ref syncs with version meta');
     assert.strictEqual((indexHtml2.match(/data-version/g)||[]).length,2,'welcome + home version footers');
@@ -2070,3 +2070,20 @@ a.ok(app.includes("classList.add('in-game','in-tutorial')")&&app.includes("class
 a.ok(css.includes('body.in-tutorial #joinRow')&&css.includes('body.in-tutorial #bottomNav')&&css.includes('body.in-tutorial .chatbox'),'non-tutorial elements hidden in tutorial');
 a.ok(fl.includes("classList.contains('in-tutorial')"),'join row hidden during tutorial in flow');
 a.ok(css.includes('.tut-btn:not(.primary)')&&css.includes('border:2px solid #67e8f9'),'done secondary buttons bright tappable');}
+
+// v70 setup fill/badge/notranslate
+{
+  const fs=require('fs');
+  const idx=fs.readFileSync('public/index.html','utf8');
+  const flow=fs.readFileSync('public/flow.js','utf8');
+  assert.ok(idx.includes('translate="no"')&&idx.includes('name="google" content="notranslate"'),'notranslate stops Chrome auto-translate crash');
+  assert.ok(idx.includes('top:970px;width:220px'),'recommended badge below each18 text, no overlap');
+  assert.ok(flow.includes('extra=Math.max(0,h-TOTAL*ss)')&&flow.includes('dealPx'),'setup fills full screen height');
+  assert.ok(flow.includes('document.documentElement.clientHeight'),'viewport never taller than fixed screen');
+  // fill math: 390x844 and 360x740 end within screen, top>=0
+  for(const [w,h] of [[390,844],[360,740],[430,932],[375,667]]){
+    const TOTAL=2664, ss=Math.min(h/TOTAL,(Math.min(w,480)/1449)*1.1), extra=Math.max(0,h-TOTAL*ss);
+    const end=TOTAL*ss+extra*0.94;
+    assert.ok(extra*0.06>=0&&end<=h&&h-end<extra*0.1+1,'setup fills '+w+'x'+h);
+  }
+}
