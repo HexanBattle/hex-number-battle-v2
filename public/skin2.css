@@ -554,3 +554,17 @@ body.in-game .chat-messages{max-height:min(180px,28dvh)}
    hand label so number and special cards match at weight 400. */
 .hand .card .tut-tap-label,.hand .card .tut-selected-label{
   font-weight:400!important;-webkit-text-stroke:0!important;text-shadow:none!important}
+
+/* Tutorial isolation + done buttons (2026-12-29): room join row leaked
+   into tutorial over the hand (flow mark() showed it by mode alone).
+   During tutorial hide every non-tutorial element; done secondary
+   buttons get bright border/text so they clearly read as tappable. */
+body.in-tutorial #joinRow,body.in-tutorial #bottomNav,body.in-tutorial .chatbox,
+body.in-tutorial #gameMenuBtn,body.in-tutorial #gameMenuPanel,
+body.in-tutorial #guestGameReminder,body.in-tutorial #joinRequestBanner,
+body.in-tutorial #spectatorInfo,body.in-tutorial #coach{display:none!important}
+.tut-btn:not(.primary){background:linear-gradient(180deg,#16406e,#0e2c50);
+  border:2px solid #67e8f9;color:#fff;font-weight:700;
+  box-shadow:0 0 10px rgba(103,232,249,.45),inset 0 0 12px rgba(103,232,249,.18)}
+.tut-head button{background:#16406e;border:2px solid #67e8f9;color:#fff;font-weight:700;
+  box-shadow:0 0 8px rgba(103,232,249,.4)}
