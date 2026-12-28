@@ -562,6 +562,8 @@ function render(){
   if(!state)return;
   $('blueName').textContent=(state.players.blue?.name||t('blue'))+' · '+t('blue');
   $('redName').textContent=(state.players.red?.name||t('waitingJoin'))+' · '+t('red');
+  // Shrink long names to fit the score frame instead of clipping them.
+  if(typeof getComputedStyle==='function')for(const id of['blueName','redName']){const el=$(id);el.style.fontSize='';let fs=parseFloat(getComputedStyle(el).fontSize);while(el.clientWidth&&el.scrollWidth>el.clientWidth&&fs>8){fs-=.5;el.style.fontSize=fs+'px'}}
   $('blueScore').textContent=state.scores.blue;
   $('redScore').textContent=state.scores.red;
   const spec=isSpectator();
