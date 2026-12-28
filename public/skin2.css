@@ -545,3 +545,12 @@ body.in-game .chat-messages{max-height:min(180px,28dvh)}
   50%{transform:scale(1.05);box-shadow:0 0 0 7px rgba(255,209,92,0),0 0 18px rgba(255,209,92,.95)}}
 .tut-btn.tut-ok:active{transform:scale(.97)}
 @media(prefers-reduced-motion:reduce){.tut-btn.tut-ok{animation:none}}
+
+/* Tutorial hand label clarity (2026-12-28): number cards carry
+   -webkit-text-stroke:1px + text-shadow for the big numeral, and the
+   yellow "choose hand card" label inside the button inherited both,
+   rendering bold/blurry on 5/10/2. Special (bomb) cards have no text
+   stroke, so their label looked normal. Strip stroke/shadow from every
+   hand label so number and special cards match at weight 400. */
+.hand .card .tut-tap-label,.hand .card .tut-selected-label{
+  font-weight:400!important;-webkit-text-stroke:0!important;text-shadow:none!important}
