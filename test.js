@@ -1929,7 +1929,9 @@ async function main(){
     const tutKeys=['tutTitle','tutFree','tutSkip','tutNext','tutPick','tutPlace','tutFlip','tutOpp4','tutOpp4Done','tutBombPick','tutBombPlace','tutBombDone','tutOpp7','tutOpp7Done','tutFillPick','tutFillPlace','tutFillFlip','tutOpp6','tutOpp6Done','tutLastPick','tutLastPlace','tutDone','tutWrongCard','tutWrongCell','tutWaitOpp','tutPickPhase','tutPlacePhase','tutTapHere','tutTapCell','tutOppCell','tutSelected','tutPlayAI','tutPlayRoom','tutAgain','tutBackHelp'];
     for(const k of tutKeys)
       assert.strictEqual((i18nJs.match(new RegExp('"'+k+'":','g'))||[]).length,13,'tutorial key '+k+' in 13 languages');
-    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v53')&&indexHtml2.includes('id="tutProgFill"'),'tutorial banner + progress + v52 cache');
+    assert.ok(appJs.includes('const legal=!tutorial&&selCard'),'tutorial: only target cell gold, no legal glow on all empties');
+    assert.ok(appJs.includes('dominant-baseline="central"'),'tutorial cell label inside cell centre');
+    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v54')&&indexHtml2.includes('id="tutProgFill"'),'tutorial banner + progress + v54 cache');
     assert.ok(appJs.includes("if($('rTutorialBtn'))$('rTutorialBtn').onclick=()=>startTutorial();"),'tutorial button starts tutorial');
     const tutCode=appJs.slice(appJs.indexOf('// ---- Interactive tutorial'),appJs.indexOf('function copyNeighbours'));
     assert.ok(!tutCode.includes('api('),'tutorial never calls server (no energy/record/XP/tokens)');
