@@ -578,6 +578,7 @@ function render(){
   $('gameMenuBtn').setAttribute('aria-label',t('menu'));
   $('gameMenuBtn').title=t('menu');
   $('leaveBtn').classList.toggle('hidden',!spec&&!finished&&!gameMenuOpen);
+  $('leaveBtn').textContent=t(finished?'leave':'leaveGame');
   const revealBtn=$('revealBtn');
   const revealAccept=state.reveal.status==='requested'&&state.reveal.requestedBy!==mine;
   const revealPending=state.reveal.status==='requested'&&state.reveal.requestedBy===mine;
@@ -616,8 +617,7 @@ function render(){
         width:(size*0.84).toFixed(1),height:(size*0.84).toFixed(1),className:'board-special-icon'}):'';
     const legal=selected&&c.owner===null?' legal':'';
     return `<g class="hex ${cls}${legal}" data-q="${c.q}" data-r="${c.r}">
-      <polygon points="${hexPoints(x,y,size-2)}"></polygon>
-      ${icon}${label!==null&&label!==''?`<text x="${x}" y="${y}" style="font-size:${(size*0.62).toFixed(1)}px">${label}</text>`:''}
+      <polygon points="${hexPoints(x,y,size-2)}"></polygon>      ${icon}${label!==null&&label!==''?`<text x="${x}" y="${y}" style="font-size:${(size*0.62).toFixed(1)}px">${label}</text>`:''}
       ${c.locked?ICONS.svg('lock',{x:(x+size*0.34).toFixed(1),y:(y-size*0.82).toFixed(1),width:(size*0.46).toFixed(1),height:(size*0.46).toFixed(1),className:'board-lock-icon'}):''}
     </g>`;
   }).join('');
