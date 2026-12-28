@@ -608,7 +608,8 @@ function render(){
   board.innerHTML=state.cells.map(c=>{
     const x=w*(c.q+c.r/2), y=1.5*size*c.r;
     const cls=c.owner===null?'empty':c.owner+
-      (c.owner==='special'&&c.specialOwner?' special-'+c.specialOwner:'');
+      (c.owner==='special'&&c.specialOwner?' special-'+c.specialOwner:'')+
+      (c.owner==='neutral'&&c.prevOwner?' neutral-'+c.prevOwner:'');
     const label=c.owner==='special'?null:(c.value!=null?c.value:'');
     const icon=c.owner==='special'
       ?ICONS.svg(c.copiedSpecial||c.special,{x:(x-size*0.42).toFixed(1),y:(y-size*0.42).toFixed(1),
@@ -616,7 +617,6 @@ function render(){
     const legal=selected&&c.owner===null?' legal':'';
     return `<g class="hex ${cls}${legal}" data-q="${c.q}" data-r="${c.r}">
       <polygon points="${hexPoints(x,y,size-2)}"></polygon>
-      ${c.owner==='blue'||c.owner==='red'?`<image href="/img/${c.owner==='blue'?'ice':'lava'}.webp" x="${x-(size-2)*0.875}" y="${y-size+2}" width="${(size-2)*1.75}" height="${(size-2)*2}" preserveAspectRatio="none"/>`:''}
       ${icon}${label!==null&&label!==''?`<text x="${x}" y="${y}" style="font-size:${(size*0.62).toFixed(1)}px">${label}</text>`:''}
       ${c.locked?ICONS.svg('lock',{x:(x+size*0.34).toFixed(1),y:(y-size*0.82).toFixed(1),width:(size*0.46).toFixed(1),height:(size*0.46).toFixed(1),className:'board-lock-icon'}):''}
     </g>`;
@@ -632,7 +632,7 @@ function render(){
   $('hand').innerHTML='';
   hand.forEach(card=>{
     const b=document.createElement('button');
-    b.className='card'+(mine==='red'?' redturn':'')+(card.type==='special'?' special-card':'')+(selected===card.id?' selected':'');
+    b.className='card'+(mine==='red'?' redturn':'')+(card.type==='special'?' special-card':' number-card')+(selected===card.id?' selected':'');
     if(card.type==='special')b.innerHTML=ICONS.svg(card.special,{className:'special-icon'});
     else b.textContent=card.value;
     b.title=card.type==='special'
