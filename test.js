@@ -1929,15 +1929,20 @@ async function main(){
     const tutKeys=['tutTitle','tutFree','tutSkip','tutNext','tutPick','tutPlace','tutFlip','tutKeep','tutBombPick','tutBombPlace','tutBombDone','tutFillPick','tutFillPlace','tutOpp','tutLastPick','tutLastPlace','tutDone','tutWrongCard','tutWrongCell','tutPlayAI','tutPlayRoom','tutBackHelp'];
     for(const k of tutKeys)
       assert.strictEqual((i18nJs.match(new RegExp('"'+k+'":','g'))||[]).length,13,'tutorial key '+k+' in 13 languages');
-    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v48'),'tutorial banner + v48 cache');
+    assert.ok(indexHtml2.includes('id="tutBanner"')&&indexHtml2.includes('20261228v49'),'tutorial banner + v48 cache');
     assert.ok(appJs.includes("if($('rTutorialBtn'))$('rTutorialBtn').onclick=()=>startTutorial();"),'tutorial button starts tutorial');
     const tutCode=appJs.slice(appJs.indexOf('// ---- Interactive tutorial'),appJs.indexOf('function copyNeighbours'));
     assert.ok(!tutCode.includes('api('),'tutorial never calls server (no energy/record/XP/tokens)');
     assert.ok(tutCode.includes("exitTutorial('help')")&&tutCode.includes('tutWrongCard')&&tutCode.includes('tutWrongCell'),'skip/exit + gentle wrong-tap hints');
     assert.ok(skin2b.includes('.tut-glow-card')&&skin2b.includes('.hex .tut-ring'),'glow card + cell styles');
     // Scripted arithmetic: 17/25 -> 5 flips 3 -> 25/22 -> bomb greys 6,5,8
-    // -> 19/14 -> 10 -> 29/14 -> opp 6 -> 29/20 -> 2 fills -> 31/20.
-    assert.ok(tutCode.includes('scores:{blue:17,red:25}')&&tutCode.includes("state.winner='blue'"),'tutorial scripted scores/winner');
+    // -> 19/9 -> 10 -> 29/9 -> opp 6 flips blue 5 -> 24/20 -> 2 -> 26/20.
+    assert.ok(tutCode.includes('scores:{blue:17,red:25}')&&tutCode.includes('24/20')&&tutCode.includes('26/20'),'tutorial scripted scores');
+    assert.ok(tutCode.includes("t(st.key,{blue:state.scores.blue,red:state.scores.red})"),'tutorial done text uses live scores');
+    assert.strictEqual((i18nJs.match(/"tutDone": "[^"]*\{blue\}[^"]*\{red\}/g)||[]).length,13,'tutDone placeholders 13 languages');
+    assert.ok(skin2b.includes('grid-template-columns:minmax(0,1fr) auto')&&skin2b.includes('grid-row:1/span 2'),'tutorial banner head grid no overlap');
+    assert.strictEqual((indexHtml2.match(/class="online-slot"/g)||[]).length,3,'online slot inside top-right box x3');
+    assert.ok(indexHtml2.includes('left:1188px;top:162px;width:248px'),'online slot position/width');
     console.log('interactive tutorial ok');
   }
 
