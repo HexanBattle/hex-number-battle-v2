@@ -528,3 +528,18 @@ body.in-game .chat-messages{max-height:min(180px,28dvh)}
 }
 
 .tut-tap-label,.tut-selected-label,.tut-cell-label{font-weight:400!important}
+
+/* Tutorial Next button (2026-12-28): OK was unclear that tapping is
+   required to continue. Label is now localised "Next ->" (tutNext) with
+   a pulsing gold ring so the required tap is obvious. Wider than the
+   old 76px OK so long labels (es/vi) fit on one line; capped so the
+   prompt keeps most of the row and the fixed-height banner never grows. */
+.tut-btn.tut-ok{flex:0 0 auto;width:auto;min-width:104px;max-width:132px;
+  height:38px;min-height:38px;padding:0 14px;font-size:14px;
+  white-space:nowrap;overflow:visible;
+  animation:tutNextPulse 1s ease-in-out infinite}
+@keyframes tutNextPulse{
+  0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(255,209,92,.75),0 3px 10px rgba(0,0,0,.45)}
+  50%{transform:scale(1.05);box-shadow:0 0 0 7px rgba(255,209,92,0),0 0 18px rgba(255,209,92,.95)}}
+.tut-btn.tut-ok:active{transform:scale(.97)}
+@media(prefers-reduced-motion:reduce){.tut-btn.tut-ok{animation:none}}
