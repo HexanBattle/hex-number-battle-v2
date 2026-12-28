@@ -26,7 +26,7 @@ input,select{border-color:#27457d;background:#0b1236}
 .hand{gap:8px}
 .card,.card.redturn{width:68px;height:78px;border:0;border-radius:0;background:url(img/ice.webp) center/100% 100%;color:#fff;font-size:26px;font-weight:900;text-shadow:0 0 4px #000,0 2px 3px #000;box-shadow:none;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
 .card.redturn{background-image:url(img/lava.webp)}
-.card.selected{transform:translateY(-10px);filter:brightness(1.45) sepia(.45)}
+.card.selected{outline:none;transform:translateY(-10px);filter:brightness(1.45) sepia(.45) drop-shadow(0 0 10px #FFD15C)}
 .card:disabled{opacity:.55}
 .card:focus-visible{outline:3px solid #FFD15C;outline-offset:-10px}
 .hero{display:block;width:calc(100% + 32px);margin:0 -16px 8px;-webkit-mask-image:linear-gradient(transparent,#000 8%,#000 88%,transparent);mask-image:linear-gradient(transparent,#000 8%,#000 88%,transparent)}
@@ -74,10 +74,18 @@ html[lang^="zh"] #setup .chips button[data-value="medium"]::after{font-size:12px
 .part{position:absolute;overflow:hidden}
 .part .st{position:relative;width:1449px;height:2576px;transform-origin:0 0}.st img{display:block;width:1449px}
 .st span{position:absolute;white-space:nowrap}.st span i{font-style:normal;color:#ffd666}
-.hot{position:absolute;margin:0;padding:0;min-height:0;border:0;background:none;box-shadow:none;border-radius:40px;cursor:pointer}
+/* Selected hotspots: frame is an SVG stroke following the art's
+   cut corners, not a rounded-rect box-shadow ring (2026-12-28).
+   Lobby mode cards cut top-left + bottom-right only; setup cards
+   cut all four corners. Glow via drop-shadow follows the stroke. */
+.hot{position:absolute;margin:0;padding:0;min-height:0;border:0;background:none;box-shadow:none;border-radius:0;cursor:pointer}
 .hot:focus-visible{outline:10px solid #fff}
-#fLobby .hot.on{box-shadow:0 0 0 8px #ffe08a,0 0 60px #ffb400}
-#fSetup .hot.on{box-shadow:0 0 0 7px #4fc3ff,0 0 50px #4fc3ff}
+.hot.on::before{content:"";position:absolute;inset:0;pointer-events:none;background:center/100% 100% no-repeat}
+#fLobby .hot.on{filter:drop-shadow(0 0 16px rgba(255,180,0,.85)) drop-shadow(0 0 44px rgba(255,180,0,.4))}
+#fLobby .hot.on::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 380 302'%3E%3Cpolygon points='58,5 375,5 375,244 322,297 5,297 5,58' fill='none' stroke='%23ffe08a' stroke-width='9'/%3E%3C/svg%3E")}
+#fSetup .hot.on{filter:drop-shadow(0 0 14px rgba(79,195,255,.85)) drop-shadow(0 0 40px rgba(79,195,255,.4))}
+#fSetup .hot.on[data-act^="size:"]::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 348 400'%3E%3Cpolygon points='36,5 312,5 343,36 343,364 312,395 36,395 5,364 5,36' fill='none' stroke='%234fc3ff' stroke-width='8'/%3E%3C/svg%3E")}
+#fSetup .hot.on[data-act^="special:"]::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 348 330'%3E%3Cpolygon points='36,5 312,5 343,36 343,294 312,325 36,325 5,294 5,36' fill='none' stroke='%234fc3ff' stroke-width='8'/%3E%3C/svg%3E")}
 .hot.dim{-webkit-backdrop-filter:grayscale(.7) brightness(.65);backdrop-filter:grayscale(.7) brightness(.65)}
 #joinRow{position:absolute;left:50%;transform:translateX(-50%);bottom:4px;display:flex;gap:8px;width:min(320px,90%)}
 #joinRow input{flex:1;min-width:0;margin:0;height:40px}#joinRow button{width:76px;min-height:40px;margin:0}
