@@ -187,7 +187,7 @@ body{padding-bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 10px)}
 .score.blue b{color:#55c7ff;text-shadow:0 0 12px rgba(0,168,255,.8)}
 .score.red b{color:#ff5a6e;text-shadow:0 0 12px rgba(255,46,67,.8)}
 .scores .mid{position:absolute;left:50%;bottom:-36px;transform:translateX(-50%);width:96%;max-width:none;display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;z-index:2;white-space:nowrap}
-.scores .mid #turnInfo{font-size:13px;line-height:1.2;color:#7ce0ff;text-shadow:0 1px 6px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scores .mid #turnInfo{font-size:clamp(10px,3.2vw,13px);line-height:1.2;color:#7ce0ff;text-shadow:0 1px 6px #000;white-space:normal;overflow:visible;overflow-wrap:anywhere}
 .scores .mid .room-info{position:static;flex:0 0 auto;padding:2px 6px;font-size:12px;line-height:1.2;color:#cbd5e1;opacity:.9;white-space:nowrap}
 
 /* Reveal-hand confirmation popup */
@@ -386,9 +386,8 @@ html[lang="vi"] .tut-banner p{line-height:1.7}
   background:linear-gradient(180deg,#ffd24d,#ff9d00)}
 .tut-head{display:flex;align-items:center;gap:8px}
 .tut-head b{flex:0 1 auto;color:#ffe9a8;font-size:15px;line-height:1.25;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tut-head span{flex:0 1 auto;margin:0 auto 0 0;white-space:nowrap;overflow:hidden;
-  text-overflow:ellipsis;color:#bfe0ff;background:#0a2c4d;border:1px solid #2d6ea8;
+  white-space:normal;overflow:visible;overflow-wrap:anywhere}
+.tut-head span{flex:0 1 auto;margin:0 auto 0 0;white-space:normal;overflow:visible;overflow-wrap:anywhere;color:#bfe0ff;background:#0a2c4d;border:1px solid #2d6ea8;
   border-radius:999px;padding:1px 7px;font-size:10.5px;line-height:1.35}
 .tut-head button{flex:0 0 auto;min-height:34px;background:#0a1f38;color:#cfe8ff;
   border:1px solid #4a90c4;border-radius:999px;padding:5px 11px;font-size:12.5px;
@@ -414,7 +413,7 @@ html[lang="vi"] .tut-banner p{line-height:1.5}
 .tut-banner.tut-done .tut-row{align-content:center}
 .tut-banner.tut-done p{flex-basis:100%}
 .tut-btn.tut-third{flex:1 1 0;min-width:0;padding:6px 4px;font-size:13px;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  white-space:normal;overflow:visible;overflow-wrap:anywhere;line-height:1.2}
 .hex .tut-ring.opp{fill:rgba(255,82,82,.18);stroke:#ff5252;
   filter:drop-shadow(0 0 9px rgba(255,82,82,1))}
 .tut-cell-label.opp{fill:#ffb3b3}
@@ -487,7 +486,7 @@ body.in-game #board{flex:1 1 auto;min-height:0;width:100%;height:100%;max-height
 body.in-game .hand{flex:0 0 auto;flex-wrap:nowrap;gap:8px;margin:4px 0 0;padding-top:14px;min-height:96px;align-items:flex-end}
 body.in-game .hand .card{width:min(68px,20vw);min-width:0;height:auto;aspect-ratio:68/78}
 body.in-game .hand .card .special-icon{width:100%;height:100%}
-body.in-game #gameMsg{flex:0 0 20px;min-height:20px;margin:2px 0 0;line-height:20px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+body.in-game #gameMsg{flex:0 0 auto;min-height:20px;margin:2px 0 0;line-height:1.25;font-size:clamp(11px,3.4vw,13px);white-space:normal;overflow:visible;overflow-wrap:anywhere;text-align:center}
 body.in-game .actions{flex:0 0 auto;flex-wrap:wrap;margin-top:4px;min-height:44px;justify-content:center}
 body.in-game #game:has(#chatBox:not(.hidden)) .actions{padding-right:56px}
 body.in-game .actions .game-action{min-height:44px;height:auto;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.2}
