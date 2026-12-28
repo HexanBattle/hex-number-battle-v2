@@ -35,6 +35,9 @@ const FLOW_ROWS={
  allHint:['盡量放滿','盡量放滿','As many as fit','可能な限り','최대한 많이','尽量放满','Las que quepan','Quantas couberem','Autant que possible','So viele wie passen','มากเท่าที่ใส่ได้','Nhiều nhất có thể','Sebanyak muat'],
  none:['唔用','不用','None','なし','없음','不用','Ninguna','Nenhuma','Aucune','Keine','ไม่ใช้','Không dùng','Tidak ada'],
  noneHint:['只用數字牌','只用數字牌','Numbers only','数字のみ','숫자만','只用数字牌','Solo números','Só números','Nombres seulement','Nur Zahlen','ตัวเลขเท่านั้น','Chỉ thẻ số','Angka saja'],
+ dealOrder:['發牌順序','發牌順序','Deal order','配る順番','카드 순서','发牌顺序','Orden de reparto','Ordem das cartas','Ordre des cartes','Kartenfolge','ลำดับไพ่','Thứ tự chia bài','Urutan kartu'],
+ dealSame:['相同','相同','Same','同じ','같음','相同','Igual','Igual','Identique','Gleich','เหมือนกัน','Giống nhau','Sama'],
+ dealRandom:['各自隨機','各自隨機','Each shuffled','各自シャッフル','각자 섞음','各自随机','Cada uno mezclado','Cada um embaralhado','Chacun mélangé','Je getrennt gemischt','สุ่มแยกกัน','Mỗi bên xáo riêng','Masing-masing acak'],
  confirm:['確認開局','確認開局','Confirm & play','対戦開始','대전 시작','确认开局','Confirmar y jugar','Confirmar e jogar','Confirmer et jouer','Bestätigen & spielen','ยืนยันเริ่มเกม','Xác nhận chơi','Konfirmasi & main'],
  recommended:['推薦','推薦','Recommended','おすすめ','추천','推荐','Recomendado','Recomendado','Recommandé','Empfohlen','แนะนำ','Đề xuất','Disarankan'],
  joinPlaceholder:['有房號？喺度輸入','有房號？在這裡輸入','Room code','ルームコード','방 코드','有房号？在这里输入','Código de sala','Código da sala','Code du salon','Raumcode','รหัสห้อง','Mã phòng','Kode ruang'],
@@ -54,6 +57,11 @@ function flowText(key,vars){
 }
 function applyFlowLang(){
   q('[data-flow]').forEach(e=>{e.textContent=flowText(e.dataset.flow);});
+  // Deal-order pills: shrink long translations to fit the pill, no overflow.
+  q('.deal-btn').forEach(e=>{
+    let size=42; e.style.fontSize=size+'px';
+    while(e.scrollWidth>e.clientWidth&&size>24){size-=1;e.style.fontSize=size+'px';}
+  });
   q('[data-flow-placeholder]').forEach(e=>{e.placeholder=flowText(e.dataset.flowPlaceholder);});
   // Shrink long translations inside their art slot instead of overflowing.
   // Measure the outer slot span (inner labels flow inside it, centred).
@@ -104,8 +112,8 @@ function layout(){
 function mark(){
   const mode=document.querySelector('.mode-tabs .tab.active')?.dataset.mode||'ai';
   q('#fLobby [data-act^="mode:"]').forEach(b=>b.classList.toggle('on',b.dataset.act==='mode:'+mode));
-  q('#fSetup [data-act^="size:"],#fSetup [data-act^="special:"]').forEach(b=>{
-    const [k,v]=b.dataset.act.split(':'), on=$(k).value===v;
+  q('#fSetup [data-act^="size:"],#fSetup [data-act^="special:"],#fSetup [data-act^="deal:"]').forEach(b=>{
+    const [k,v]=b.dataset.act.split(':'), on=$(k==='deal'?'dealOrder':k).value===v;
     b.classList.toggle('on',on);
     b.classList.toggle('dim',!on&&(v==='medium'||v==='random'));
     b.setAttribute('aria-pressed',String(on));
@@ -136,6 +144,7 @@ document.addEventListener('click',e=>{
   if(a==='splash') b.remove();
   else if(a==='mode') document.querySelector(`.mode-tabs [data-mode="${v}"]`).click();
   else if(a==='size'||a==='special') $(a).value=v;
+  else if(a==='deal') $('dealOrder').value=v;
   else if(a==='go') setup=true;
   else if(a==='back') setup=false;
   else if(a==='start'){ setup=false; $('createBtn').click(); }
