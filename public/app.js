@@ -10,6 +10,104 @@ $('name').value=localStorage.getItem('hexName')||'';
 // Collection hexes: distinct-colour SVG icon per card, no emoji.
 document.querySelectorAll('[data-special-card]').forEach(el=>{
   el.insertAdjacentHTML('afterbegin',ICONS.svg(el.dataset.specialCard,{className:'special-icon'}));});
+// Rules page demos: STEP1 big fast drop; STEP2 brisk but readable staging
+// (drop 350ms, pulse 1100ms, flips 1900ms, keep 3600ms).
+// STEP3 near-full board Blu 45 / Rex 25, 3 empties; every final move flips
+// neighbours so BOTH scores change: red 10 flips 7 (38/42), blue 12 flips
+// 10+3 (63/29), red 8 flips 4+3 (56/44). Place -> flip -> scores follow.
+document.querySelectorAll('[data-racc]').forEach(h=>{
+  h.onclick=()=>h.parentNode.classList.toggle('open');});
+let rulesTimers=[];
+function rulesDemo(){
+  const atk=$('rAttack'),pulse=$('rPulse'),stage=$('rStage');
+  if(!atk||!pulse)return;
+  rulesTimers.forEach(id=>clearTimeout(id));rulesTimers=[];
+  const flips=[...document.querySelectorAll('.rflip-tile')];
+  const keeps=[...document.querySelectorAll('.rkeep-tile')];
+  const fb=[...document.querySelectorAll('.rflip-badge')];
+  const kb=[...document.querySelectorAll('.rkeep-badge')];
+  atk.classList.remove('hex-drop-in');pulse.classList.remove('pulse-ring');
+  atk.setAttribute('opacity','0');pulse.setAttribute('opacity','0');
+  flips.forEach(g=>{g.classList.remove('flip-anim');
+    g.querySelector('.rflip-img').setAttribute('href','/img/tile-red.webp?v=20261228v43');});
+  keeps.forEach(g=>g.classList.remove('keep-pulse'));
+  fb.concat(kb).forEach(g=>g.setAttribute('opacity','0'));
+  if(stage){stage.textContent=t('rStagePlace');stage.setAttribute('fill','#bae6fd');}
+  const cap=$('rStep1Cap');if(cap)cap.textContent=t('rStep1cap');
+  const cells=[...document.querySelectorAll('.rscore-cell')];
+  const scoreFlips=[...document.querySelectorAll('.rscore-flip')];
+  scoreFlips.forEach(g=>{g.classList.remove('flip-anim');
+    g.querySelector('.rscore-flip-img').setAttribute('href','/img/tile-'+g.dataset.start+'.webp?v=20261228v43');});
+  const moves=[...document.querySelectorAll('.rmove-cell')].sort((a,b)=>a.dataset.move-b.dataset.move);
+  const empties=[...document.querySelectorAll('.rscore-empty')];
+  const rings=[...document.querySelectorAll('.rcount-ring')];
+  const sb=$('rScoreBlue'),sr=$('rScoreRed'),win=$('rScoreWin'),scap=$('rScoreCap');
+  let b=45,r=25;
+  if(sb)sb.textContent='45';if(sr)sr.textContent='25';if(win)win.hidden=true;
+  if(scap)scap.textContent=t('rScoreCap');
+  rings.forEach(x=>x.classList.remove('on'));
+  empties.forEach(x=>x.classList.remove('gone'));
+  moves.forEach(cell=>{cell.classList.add('rfill-reset','rfill-pending');cell.classList.remove('rfill-in');});
+  void document.body.offsetWidth;
+  moves.forEach(cell=>cell.classList.remove('rfill-reset'));
+  // STEP3: place -> flip neighbours -> both scores change.
+  const scoreMoveTimes=[1100,3200,5300],flipDelay=480,scoreDelay=950;
+  moves.forEach((cell,i)=>{
+    rulesTimers.push(setTimeout(()=>{
+      const empty=empties.find(x=>x.dataset.move===cell.dataset.move);
+      if(empty)empty.classList.add('gone');
+      cell.classList.remove('rfill-pending');cell.classList.add('rfill-in');
+      const ring=rings[cells.indexOf(cell)];if(ring)ring.classList.add('on');
+    },scoreMoveTimes[i]));
+    rulesTimers.push(setTimeout(()=>{
+      scoreFlips.filter(g=>g.dataset.flips.split(',').includes(String(i+1))).forEach(g=>{
+        void g.getBBox;g.classList.add('flip-anim');
+        const ring=rings[cells.indexOf(g)];if(ring)ring.classList.add('on');
+        rulesTimers.push(setTimeout(()=>{g.querySelector('.rscore-flip-img')
+          .setAttribute('href','/img/tile-'+cell.dataset.owner+'.webp?v=20261228v43');},325));
+      });
+      if(scap)scap.textContent=t('rScoreFlipCap',{name:cell.dataset.owner==='blue'?'Blu':'Rex',
+        val:cell.dataset.val,flip:cell.dataset.flip,gain:cell.dataset.gain,
+        opp:cell.dataset.owner==='blue'?'Rex':'Blu',loss:cell.dataset.loss});
+    },scoreMoveTimes[i]+flipDelay));
+    rulesTimers.push(setTimeout(()=>{
+      if(cell.dataset.owner==='blue'){b+=+cell.dataset.gain;r-=+cell.dataset.loss;}
+      else{r+=+cell.dataset.gain;b-=+cell.dataset.loss;}
+      if(sb){sb.textContent=b;sb.classList.remove('score-pop');void sb.offsetWidth;sb.classList.add('score-pop');}
+      if(sr){sr.textContent=r;sr.classList.remove('score-pop');void sr.offsetWidth;sr.classList.add('score-pop');}
+    },scoreMoveTimes[i]+scoreDelay));
+  });
+  rulesTimers.push(setTimeout(()=>{
+    if(scap)scap.textContent='Blu 56 · Rex 44';
+    if(win)win.hidden=false;
+  },7000));
+  rulesTimers.push(setTimeout(()=>{void atk.getBBox;atk.classList.add('hex-drop-in');},350));
+  rulesTimers.push(setTimeout(()=>{void pulse.getBBox;pulse.classList.add('pulse-ring');},1100));
+  rulesTimers.push(setTimeout(()=>{
+    if(stage){stage.textContent=t('rStageFlip');stage.setAttribute('fill','#7eeeff');}
+    flips.forEach((g,i)=>rulesTimers.push(setTimeout(()=>{
+      void g.getBBox;g.classList.add('flip-anim');
+      setTimeout(()=>{g.querySelector('.rflip-img').setAttribute('href','/img/tile-blue.webp?v=20261228v43');
+        if(fb[i])fb[i].setAttribute('opacity','1');},325);
+    },i*220)));
+  },1900));
+  rulesTimers.push(setTimeout(()=>{
+    if(stage){stage.textContent=t('rStageKeep');stage.setAttribute('fill','#fda4af');}
+    keeps.forEach(g=>g.classList.add('keep-pulse'));
+    kb.forEach(g=>g.setAttribute('opacity','1'));
+  },3600));
+  rulesTimers.push(setTimeout(rulesDemo,9200));
+}
+function rulesSyncText(){
+  document.querySelectorAll('[data-reach]').forEach(el=>{
+    el.textContent=t('rEach',{n:el.dataset.reach});});
+  const cap=$('rStep1Cap');if(cap)cap.textContent=t('rStep1cap');
+}
+if($('rReplayBtn'))$('rReplayBtn').onclick=rulesDemo;
+if($('rTutorialBtn'))$('rTutorialBtn').onclick=()=>{
+  localStorage.removeItem('hexTutorialDone');showView('home');};
+window.addEventListener('hex-lang-change',()=>{rulesSyncText();if(typeof setTimeout==='function')rulesDemo();});
+rulesSyncText();if(typeof setTimeout==='function')rulesDemo();
 
 async function api(path,body){
   const r=await fetch(path,{method:body?'POST':'GET',credentials:'same-origin',
@@ -533,24 +631,32 @@ $('revealBtn').onclick=()=>{
 $('revealCancel').onclick=()=>$('revealDialog').close();
 $('revealConfirm').onclick=()=>{$('revealDialog').close();sendReveal('request');};
 
+// Pointy-top hexes (2026-12-28, 2A soft-deep score tiles): vertical
+// hexagons matching the special badges. Axial logic coordinates and the
+// six neighbour directions are unchanged; only the pixel mapping is
+// x=sqrt(3)*size*(q+r/2), y=1.5*size*r, vertices from -90 degrees.
 function hexPoints(cx,cy,size){
   const pts=[];
-  for(let i=0;i<6;i++){const a=Math.PI/180*(60*i-30);
+  for(let i=0;i<6;i++){const a=Math.PI/180*(60*i-90);
     pts.push((cx+size*Math.cos(a)).toFixed(1)+','+(cy+size*Math.sin(a)).toFixed(1));}
   return pts.join(' ');
 }
+function cellCenter(c,size){
+  return [Math.sqrt(3)*size*(c.q+c.r/2), 1.5*size*c.r];
+}
+const TILE_IMG={blue:'tile-blue',red:'tile-red',empty:'tile-empty',
+  'bombed-blue':'tile-bombed-blue','bombed-red':'tile-bombed-red'};
 // Fit the whole random-shaped board into the SVG viewport. Board coordinates
 // grow asymmetrically from (0,0), so a fixed viewBox clips wide/tall boards
 // on narrow screens. Compute the real bounding box of every hex (plus stroke
 // and glow padding) and use it as the viewBox: the browser then scales the
 // entire board to the container width, centred, with nothing cut off.
 function boardViewBox(cells,size){
-  const w=Math.sqrt(3)*size;
   let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
   for(const c of cells){
-    const x=w*(c.q+c.r/2), y=1.5*size*c.r;
-    // Pointy-top hex extents: half-width w/2, half-height size.
-    minX=Math.min(minX,x-w/2); maxX=Math.max(maxX,x+w/2);
+    const [x,y]=cellCenter(c,size);
+    // Pointy-top hex extents: half-width sqrt(3)/2*size, half-height size.
+    minX=Math.min(minX,x-Math.sqrt(3)/2*size); maxX=Math.max(maxX,x+Math.sqrt(3)/2*size);
     minY=Math.min(minY,y-size); maxY=Math.max(maxY,y+size);
   }
   if(!isFinite(minX)){minX=-size;minY=-size;maxX=size;maxY=size;}
@@ -614,23 +720,33 @@ function render(){
   } else coach.classList.add('hidden');
 
   const size=state.size>36?27:state.size>20?32:38;
-  const w=Math.sqrt(3)*size;
   const board=$('board');
   board.setAttribute('viewBox',boardViewBox(state.cells,size));
   board.setAttribute('preserveAspectRatio','xMidYMid meet');
   board.innerHTML=state.cells.map(c=>{
-    const x=w*(c.q+c.r/2), y=1.5*size*c.r;
+    const [x,y]=cellCenter(c,size);
     const cls=c.owner===null?'empty':c.owner+
       (c.owner==='special'&&c.specialOwner?' special-'+c.specialOwner:'')+
       (c.owner==='neutral'&&c.prevOwner?' neutral-'+c.prevOwner:'');
-    const label=c.owner==='special'?null:(c.value!=null?c.value:'');
+    const label=c.owner==='special'?null:(c.owner==='sealed'?'\u2715':(c.value!=null?c.value:''));
+    // 2A soft-deep tile art (pointy-top, never stretched: image box is
+    // exactly sqrt(3)*size x 2*size, the art's own 260x300 ratio).
+    const tileKey=c.owner==='blue'||c.owner==='red'?c.owner
+      :c.owner==='neutral'?'bombed-'+(c.prevOwner||'blue'):'empty';
+    const tw=Math.sqrt(3)*size*0.98, th=size*2*0.98;
+    const tile=c.owner==='special'?'':`<image class="tile-img" href="/img/${TILE_IMG[tileKey]}.webp?v=20261228v43" x="${(x-tw/2).toFixed(1)}" y="${(y-th/2).toFixed(1)}" width="${tw.toFixed(1)}" height="${th.toFixed(1)}" preserveAspectRatio="none"></image>`;
     const icon=c.owner==='special'
-      ?ICONS.svg(c.copiedSpecial||c.special,{x:(x-size*0.42).toFixed(1),y:(y-size*0.42).toFixed(1),
-        width:(size*0.84).toFixed(1),height:(size*0.84).toFixed(1),className:'board-special-icon'}):'';
+      ?ICONS.svg(c.copiedSpecial||c.special,{x:(x-tw/2).toFixed(1),y:(y-th/2).toFixed(1),
+        width:tw.toFixed(1),height:th.toFixed(1),className:'board-special-icon',faction:c.specialOwner}):'';
     const legal=selected&&c.owner===null?' legal':'';
-    return `<g class="hex ${cls}${legal}" data-q="${c.q}" data-r="${c.r}">
-      <polygon points="${hexPoints(x,y,size-2)}"></polygon>      ${icon}${label!==null&&label!==''?`<text x="${x}" y="${y}" style="font-size:${(size*0.62).toFixed(1)}px">${label}</text>`:''}
-      ${c.locked?ICONS.svg('lock',{x:(x+size*0.34).toFixed(1),y:(y-size*0.82).toFixed(1),width:(size*0.46).toFixed(1),height:(size*0.46).toFixed(1),className:'board-lock-icon'}):''}
+    const last=state.lastMove&&state.lastMove.q===c.q&&state.lastMove.r===c.r;
+    return `<g class="hex ${cls}${legal}${last?' last':''}" data-q="${c.q}" data-r="${c.r}">
+      <polygon class="cell-hit" points="${hexPoints(x,y,size-1)}"></polygon>${tile}
+      ${c.owner==='sealed'?`<polygon class="sealed-veil" points="${hexPoints(x,y,size*0.97)}"></polygon>`:''}
+      ${legal?`<polygon class="legal-ring" points="${hexPoints(x,y,size*0.94)}"></polygon>`:''}
+      ${last?`<polygon class="last-ring" points="${hexPoints(x,y,size*0.86)}"></polygon><circle class="last-dot" cx="${(x+size*0.5).toFixed(1)}" cy="${(y-size*0.6).toFixed(1)}" r="${(size*0.11).toFixed(1)}"></circle>`:''}
+      ${icon}${label!==null&&label!==''?`<text x="${x}" y="${y}" style="font-size:${(size*0.66).toFixed(1)}px;stroke-width:${(size*0.048).toFixed(2)}px">${label}</text>`:''}
+      ${c.locked?ICONS.svg('lock',{x:(x+size*0.34).toFixed(1),y:(y-size*0.86).toFixed(1),width:(size*0.44).toFixed(1),height:(size*0.5).toFixed(1),className:'board-lock-icon'}):''}
     </g>`;
   }).join('');
   document.querySelectorAll('.hex').forEach(el=>el.onclick=()=>place(+el.dataset.q,+el.dataset.r));
@@ -645,7 +761,7 @@ function render(){
   hand.forEach(card=>{
     const b=document.createElement('button');
     b.className='card'+(mine==='red'?' redturn':'')+(card.type==='special'?' special-card':' number-card')+(selected===card.id?' selected':'');
-    if(card.type==='special')b.innerHTML=ICONS.svg(card.special,{className:'special-icon'});
+    if(card.type==='special')b.innerHTML=ICONS.svg(card.special,{className:'special-icon',faction:mine});
     else b.textContent=card.value;
     b.title=card.type==='special'
       ?t('special'+card.special.replace(/^./,c=>c.toUpperCase())):String(card.value);
@@ -674,7 +790,7 @@ function chooseCopyEffect(options){
     options.forEach(id=>{
       const b=document.createElement('button');
       b.type='button'; b.className='copy-choice';
-      b.innerHTML=ICONS.svg(id,{className:'special-icon'})+'<span>'+t('special'+id.replace(/^./,c=>c.toUpperCase()))+'</span>';
+      b.innerHTML=ICONS.svg(id,{className:'special-icon',faction:mine})+'<span>'+t('special'+id.replace(/^./,c=>c.toUpperCase()))+'</span>';
       b.onclick=()=>finish(id);
       list.appendChild(b);
     });
