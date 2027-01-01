@@ -15,13 +15,13 @@ const sfx=(n,d)=>{try{window.HexSfx&&window.HexSfx.play(n,d);}catch(e){}};
 const HEX_DIALOG_LABELS={cancel:['取消','取消','Cancel','キャンセル','취소','取消','Cancelar','Cancelar','Annuler','Abbrechen','ยกเลิก','Hủy','Batal'],
  ok:['確定','確定','Confirm','確定','확인','确定','Confirmar','Confirmar','Confirmer','Bestätigen','ยืนยัน','Xác nhận','Konfirmasi']};
 const HEX_DIALOG_LANGS=['zh-HK','zh-TW','en','ja','ko','zh-CN','es','pt','fr','de','th','vi','id'];
-function hexDialog(msg,{input=false,danger=false}={}){
+function hexDialog(msg,{input=false,danger=false,okLabel=null,cancelLabel=null}={}){
   return new Promise(done=>{
     const d=$('hexDialog'),inp=$('hexDialogInput');
     const li=Math.max(0,HEX_DIALOG_LANGS.indexOf(window.I18N?.lang||'zh-HK'));
     $('hexDialogMsg').textContent=msg;
-    $('hexDialogCancel').textContent=HEX_DIALOG_LABELS.cancel[li];
-    const ok=$('hexDialogOk');ok.textContent=HEX_DIALOG_LABELS.ok[li];
+    $('hexDialogCancel').textContent=cancelLabel||HEX_DIALOG_LABELS.cancel[li];
+    const ok=$('hexDialogOk');ok.textContent=okLabel||HEX_DIALOG_LABELS.ok[li];
     ok.className='hex-btn '+(danger?'danger':'primary');
     inp.hidden=!input;inp.value='';
     let settled=false;
@@ -37,6 +37,39 @@ function hexDialog(msg,{input=false,danger=false}={}){
   });
 }
 window.hexConfirm=(msg,opts)=>hexDialog(msg,opts);
+// v168: new-version prompt. Poll /api/health silently; if the deployed
+// version differs from this page's, never interrupt a game in progress —
+// show the refresh popup only once the game has finished (or when not in
+// a game at all), and not on top of another dialog.
+let pendingNewVersion=null,versionPromptedFor=null,versionPromptShowing=false,versionCheckAt=0;
+function inActiveGame(){ return !!(state&&!tutorial&&
+  (state.gameStatus==='playing'||state.status==='waiting')); }
+async function checkNewVersion(){
+  if(Date.now()-versionCheckAt<10000){maybeShowNewVersion();return;}
+  versionCheckAt=Date.now();
+  try{
+    const r=await fetch('/api/health',{cache:'no-store'});
+    const j=await r.json();
+    if(j&&j.version&&HEX_VERSION&&j.version!==HEX_VERSION)
+      pendingNewVersion=j.version;
+  }catch(e){}
+  maybeShowNewVersion();
+}
+async function maybeShowNewVersion(){
+  if(!pendingNewVersion||versionPromptShowing)return;
+  if(versionPromptedFor===pendingNewVersion)return;
+  if(inActiveGame())return; // 對局中唔打擾,完局先彈
+  if(document.querySelector('dialog[open]'))return; // 等升級/解鎖彈窗完
+  versionPromptShowing=true; versionPromptedFor=pendingNewVersion;
+  try{
+    const refresh=await hexDialog(
+      t('newVersionTitle')+'\n'+t('newVersionBody'),
+      {okLabel:t('newVersionRefresh'),cancelLabel:t('newVersionLater')});
+    if(refresh)location.reload();
+  }finally{ versionPromptShowing=false; }
+}
+if(typeof setInterval==='function')setInterval(checkNewVersion,45000);
+if(typeof setTimeout==='function')setTimeout(checkNewVersion,8000);
 // v150: level-up / compensation notices queued server-side; show one by
 // one, ack after confirm so each is shown exactly once.
 // v165: order is level-up popup first (levelup sfx), then one intro popup
@@ -120,7 +153,7 @@ function rulesDemo(){
   atk.classList.remove('hex-drop-in');pulse.classList.remove('pulse-ring');
   atk.setAttribute('opacity','0');pulse.setAttribute('opacity','0');
   flips.forEach(g=>{g.classList.remove('flip-anim');
-    g.querySelector('.rflip-img').setAttribute('href','/img/tile-red.webp?v=20270102v166-uat');});
+    g.querySelector('.rflip-img').setAttribute('href','/img/tile-red.webp?v=20270102v170-uat');});
   keeps.forEach(g=>g.classList.remove('keep-pulse'));
   fb.concat(kb).forEach(g=>g.setAttribute('opacity','0'));
   if(stage){stage.textContent=t('rStagePlace');stage.setAttribute('fill','#bae6fd');}
@@ -128,7 +161,7 @@ function rulesDemo(){
   const cells=[...document.querySelectorAll('.rscore-cell')];
   const scoreFlips=[...document.querySelectorAll('.rscore-flip')];
   scoreFlips.forEach(g=>{g.classList.remove('flip-anim');
-    g.querySelector('.rscore-flip-img').setAttribute('href','/img/tile-'+g.dataset.start+'.webp?v=20270102v166-uat');});
+    g.querySelector('.rscore-flip-img').setAttribute('href','/img/tile-'+g.dataset.start+'.webp?v=20270102v170-uat');});
   const moves=[...document.querySelectorAll('.rmove-cell')].sort((a,b)=>a.dataset.move-b.dataset.move);
   const empties=[...document.querySelectorAll('.rscore-empty')];
   const rings=[...document.querySelectorAll('.rcount-ring')];
@@ -155,7 +188,7 @@ function rulesDemo(){
         void g.getBBox;g.classList.add('flip-anim');
         const ring=rings[cells.indexOf(g)];if(ring)ring.classList.add('on');
         rulesTimers.push(setTimeout(()=>{g.querySelector('.rscore-flip-img')
-          .setAttribute('href','/img/tile-'+cell.dataset.owner+'.webp?v=20270102v166-uat');},325));
+          .setAttribute('href','/img/tile-'+cell.dataset.owner+'.webp?v=20270102v170-uat');},325));
       });
       if(scap)scap.textContent=t('rScoreFlipCap',{name:cell.dataset.owner==='blue'?'Blu':'Rex',
         val:cell.dataset.val,flip:cell.dataset.flip,gain:cell.dataset.gain,
@@ -178,7 +211,7 @@ function rulesDemo(){
     if(stage){stage.textContent=t('rStageFlip');stage.setAttribute('fill','#7eeeff');}
     flips.forEach((g,i)=>rulesTimers.push(setTimeout(()=>{
       void g.getBBox;g.classList.add('flip-anim');
-      setTimeout(()=>{g.querySelector('.rflip-img').setAttribute('href','/img/tile-blue.webp?v=20270102v166-uat');
+      setTimeout(()=>{g.querySelector('.rflip-img').setAttribute('href','/img/tile-blue.webp?v=20270102v170-uat');
         if(fb[i])fb[i].setAttribute('opacity','1');},325);
     },i*220)));
   },1900));
@@ -847,6 +880,7 @@ function render(){
     const key=state.code+':'+(state.gameId||'')+':'+state.moveNo;
     if(profileRefreshedFor!==key){ profileRefreshedFor=key; refreshWallet(); }
   }
+  if(state.gameStatus==='finished'&&!tutorial)checkNewVersion();
   // SFX: opponent/AI move heard via moveNo change (own move already sounded
   // in place()); first sight of a game only sets the baseline, no sound.
   if(!tutorial&&state.code){
@@ -911,7 +945,7 @@ function render(){
     const tileKey=c.owner==='blue'||c.owner==='red'?c.owner
       :c.owner==='neutral'?'bombed-'+(c.prevOwner||'blue'):'empty';
     const tw=Math.sqrt(3)*size*0.98, th=size*2*0.98;
-    const tile=c.owner==='special'?'':`<image class="tile-img" href="/img/${TILE_IMG[tileKey]}.webp?v=20270102v166-uat" x="${(x-tw/2).toFixed(1)}" y="${(y-th/2).toFixed(1)}" width="${tw.toFixed(1)}" height="${th.toFixed(1)}" preserveAspectRatio="none"></image>`;
+    const tile=c.owner==='special'?'':`<image class="tile-img" href="/img/${TILE_IMG[tileKey]}.webp?v=20270102v170-uat" x="${(x-tw/2).toFixed(1)}" y="${(y-th/2).toFixed(1)}" width="${tw.toFixed(1)}" height="${th.toFixed(1)}" preserveAspectRatio="none"></image>`;
     const icon=c.owner==='special'
       ?ICONS.svg(c.copiedSpecial||c.special,{x:(x-tw/2).toFixed(1),y:(y-th/2).toFixed(1),
         width:tw.toFixed(1),height:th.toFixed(1),className:'board-special-icon',faction:c.specialOwner}):'';

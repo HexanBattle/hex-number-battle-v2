@@ -153,6 +153,24 @@ const currentMode=()=>document.querySelector('.mode-tabs .tab.active')?.dataset.
 // themselves (masked edges, pedestals stay still), VS lightning pulses.
 q('#fLobby .part.mid .st').forEach(st=>st.insertAdjacentHTML('beforeend',
   '<div class="hero-anim blu" aria-hidden="true"></div><div class="hero-anim rex" aria-hidden="true"></div><div class="hero-anim vs" aria-hidden="true"></div>'));
+// UAT ONLY hidden manx2 super-test: invisible double-tap zone over the
+// lobby 可玩局數 label / count / pips. Server still checks superTest.
+q('#fLobby .st').forEach(st=>st.insertAdjacentHTML('beforeend',
+  '<button type="button" class="hot super-energy-hot" data-act="super-energy" aria-label="可玩局數" style="left:820px;top:45px;width:360px;height:145px"></button>'));
+let superEnergyTapAt=0, superEnergyBusy=false;
+async function superEnergyDoubleTap(){
+  const now=Date.now();
+  if(now-superEnergyTapAt>450){superEnergyTapAt=now;return;}
+  superEnergyTapAt=0;
+  const u=(typeof currentUser!=='undefined'&&currentUser)||null;
+  if(!u||!u.superTest||superEnergyBusy||typeof api!=='function')return;
+  superEnergyBusy=true;
+  try{
+    const d=await api('/api/uat/super-energy',{});
+    if(d&&d.account){currentUser=d.account;if(typeof renderAuth==='function')renderAuth();}
+  }catch(e){/* hidden UAT shortcut: fail silently */}
+  finally{superEnergyBusy=false;sync();}
+}
 
 // v101 setup rebuild: one continuous honeycomb backdrop + DOM panels.
 // The sliced setup art caused black bands between sections, inset panels
@@ -391,9 +409,9 @@ function mark(){
         `<clipPath id="lvlClip${bi}-${i}"><polygon points="${pts}"></polygon></clipPath>`+
         `<mask id="lvlMask${bi}-${i}" maskUnits="userSpaceOnUse" x="38" y="30" width="234" height="252">`+
         `<path class="level-progress-mask-seg" data-start="${start}" d="${d}"></path></mask>`).join('')+'</defs>'+
-        '<image class="level-frame-silver" href="/img/level-frame-silver.webp?v=20270102v166-uat" x="38" y="30" width="234" height="252"></image>'+
+        '<image class="level-frame-silver" href="/img/level-frame-silver.webp?v=20270102v170-uat" x="38" y="30" width="234" height="252"></image>'+
         levelSegs.map((_,i)=>
-        `<image class="level-frame-gold" href="/img/level-frame-gold.webp?v=20270102v166-uat" x="38" y="30" width="234" height="252" clip-path="url(#lvlClip${bi}-${i})" mask="url(#lvlMask${bi}-${i})"></image>`).join('')+'</svg>';
+        `<image class="level-frame-gold" href="/img/level-frame-gold.webp?v=20270102v170-uat" x="38" y="30" width="234" height="252" clip-path="url(#lvlClip${bi}-${i})" mask="url(#lvlMask${bi}-${i})"></image>`).join('')+'</svg>';
       st.appendChild(badge);}
     const target=xpPct*levelHalfLen;
     badge.querySelectorAll('.level-progress-mask-seg').forEach(segEl=>{
@@ -442,7 +460,8 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-act]'); if(!b) return;
   const [a,v]=b.dataset.act.split(':');
   const nav=n=>document.querySelector(`#bottomNav [data-view="${n}"]`).click();
-  if(a==='splash') b.remove();
+  if(a==='super-energy'){superEnergyDoubleTap();return;}
+  else if(a==='splash') b.remove();
   else if(a==='mode') document.querySelector(`.mode-tabs [data-mode="${v}"]`).click();
   else if(a==='size'||a==='special'){$(a).value=v;saveSetupPrefs();}
   else if(a==='deal'){$('dealOrder').value=v;saveSetupPrefs();}
