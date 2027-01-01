@@ -32,6 +32,13 @@ const CHAT_RETENTION_MS = 7*24*60*60*1000; // defined early: store load may prun
 
 const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
+// v168: deployed version, read from the index.html meta (single source) so
+// clients still on an old build can detect a new deploy via /api/health.
+const APP_VERSION = (()=>{ try{
+  const m=fs.readFileSync(path.join(PUBLIC_DIR,'index.html'),'utf8')
+    .match(/<meta name="hex-version" content="([^"]+)">/);
+  return m?m[1]:'';
+}catch(e){ return ''; } })();
 const IS_PROD = process.env.NODE_ENV === 'production';
 const SESSION_COOKIE = 'hex_session';
 const ADMIN_COOKIE = 'hex_admin_session';
@@ -291,6 +298,7 @@ function shortAccountSuffix(id){
 function accountDisplayName(acct, fallback){
   if (!acct) return fallback || '對手';
   normalizeAccount(acct);
+  if (acct.superTest) return acct.name;
   if (isGuestOnly(acct)) return '訪客·' + shortAccountSuffix(acct.id);
   const name = String(acct.name || fallback || '').trim();
   if (!name || name === '玩家') return '玩家·' + shortAccountSuffix(acct.id);
@@ -319,7 +327,7 @@ function publicAccount(a, full){
   refreshEnergy(a);
   const level = levelFromXp(a.xp);
   const out = { id:a.id, name:a.name, email:a.email,
-    providers:Object.keys(a.providers), guestOnly:isGuestOnly(a),
+    providers:Object.keys(a.providers), guestOnly:isGuestOnly(a), superTest:!!a.superTest,
     energy:a.energy, energyCap:ENERGY_CAP,
     nextEnergyAt: a.energy>=ENERGY_CAP ? null : a.energyUpdatedAt+ENERGY_REGEN_MS,
     tokens:a.tokens, xp:a.xp, level,
@@ -520,6 +528,24 @@ function getOrCreateGuestAccount(name, deviceId){
   if (name) a.name = String(name).slice(0,24);
   store.save();
   return a;
+}
+// UAT ONLY hidden super-test: guest name "manx2" via 訪客試玩 -> Lv99,
+// all specials unlocked. Never port to formal/Online.
+function applyUatSuperTest(acct,name){
+  if(!acct || String(name||'').trim().toLowerCase()!=='manx2') return false;
+  acct.name='manx2'; acct.superTest=true;
+  acct.xp=Math.max(acct.xp||0, xpToReachLevel(MAX_LEVEL));
+  acct.unlockedSpecials=SPECIAL_POOL.map(s=>s.id);
+  acct.levelRewardThrough=MAX_LEVEL;
+  acct.energy=ENERGY_CAP; acct.energyUpdatedAt=Date.now();
+  acct.pendingNotices=(acct.pendingNotices||[]).filter(n=>n.type!=='level_up');
+  store.save(); return true;
+}
+// UAT ONLY: manx2 super-test double-tap on 可玩局數 refills to 5/5.
+function refillUatSuperEnergy(acct){
+  if(!acct || !acct.superTest) return false;
+  acct.energy=ENERGY_CAP; acct.energyUpdatedAt=Date.now();
+  store.save(); return true;
 }
 function spendEnergy(acct){
   refreshEnergy(acct);
@@ -1744,7 +1770,7 @@ function buildDecks(size, specialMode, level, rng, unlockedSpecials, dealOrder){
   const ordered = limitOpeningSpecials(template, rng);
   return { blue: mk('blue', ordered), red: mk('red', ordered) };
 }
-function newGame({ sizeKey='short', specialMode='random', level=1, firstPlayer='blue', unlockedSpecials, dealOrder='random', aiDifficulty='medium', aiProfile=null }){
+function newGame({ sizeKey='short', specialMode='random', level=1, firstPlayer='blue', unlockedSpecials, dealOrder='random', aiDifficulty='medium', aiProfile=null, cells=null }){
   dealOrder = dealOrder==='same' ? 'same' : 'random';
   const size = BOARD_SIZES[sizeKey] || 20;
   const rng = mulberry(crypto.randomInt(2**31));
@@ -1752,7 +1778,8 @@ function newGame({ sizeKey='short', specialMode='random', level=1, firstPlayer='
   const game = {
     size, sizeKey, specialMode, dealOrder, level, firstPlayer, turn:firstPlayer,
     aiDifficulty:sanitizeAiDifficulty(aiDifficulty), aiProfile:sanitizeAiProfile(aiProfile),
-    cells: genBoard(size, rng),
+    // v167: joining rebuilds decks for agreed pool but preserves host board shape.
+    cells: (Array.isArray(cells)&&cells.length===size?cells.map(c=>({q:c.q,r:c.r,owner:null,value:null,locked:false,special:null,specialOwner:null,prevOwner:null})):genBoard(size, rng)),
     hands: { blue:[], red:[] }, decks,
     status:'playing', winner:null, moveNo:0, lastMove:null, awarded:false, gameId:uid(),
   };
@@ -2296,9 +2323,9 @@ const server = http.createServer(async (req,res)=>{
   try{
     await store.ready;
     const me = sessionAccount(req);
-    if (p==='/api/health') return send(res,200,{ ok:true, service:'hex-number-battle',
+    if (p==='/api/health') return send(res,200,{ ok:true, service:'hex-number-battle', version:APP_VERSION,
       rooms:store.rooms.size, persistence:store.mode, auth:providerConfig() });
-    if (p==='/api/config') return send(res,200,{
+    if (p==='/api/config') return send(res,200,{ version:APP_VERSION,
       chargingEnabled:stripeConfig().configured, stripe:stripeConfig(),
       energyCap:ENERGY_CAP, energyRegenMinutes:12, winTokens:WIN_TOKENS,
       bindingRewardTokens:BINDING_REWARD_TOKENS,
@@ -2911,6 +2938,7 @@ const server = http.createServer(async (req,res)=>{
       if (!sameOriginOk(req)) return send(res,403,{error:'bad_origin'});
       const b=await readBody(req);
       const acct = me || getOrCreateGuestAccount(b.name, b.deviceId);
+      if(!me) applyUatSuperTest(acct,b.name);
       acct.lastLoginAt=Date.now(); store.save();
       createSession(res, req, acct);
       return send(res,200,{ user:publicAccount(acct,true) });
@@ -3156,6 +3184,17 @@ const server = http.createServer(async (req,res)=>{
       return send(res,200,{ok:true,chatPermanent:true,account:publicAccount(me,true)});
     }
 
+    // ---- UAT ONLY manx2 super-test: double-tap 可玩局數 -> refill 5/5 ----
+    if (p==='/api/uat/super-energy' && req.method==='POST'){
+      if (!sameOriginOk(req)) return send(res,403,{error:'bad_origin'});
+      await readBody(req);
+      if (!me) return send(res,401,{error:'login_required'});
+      if (!refillUatSuperEnergy(me))
+        return send(res,403,{error:'super_test_required',account:publicAccount(me,true)});
+      await store.flush();
+      return send(res,200,{ok:true,account:publicAccount(me,true)});
+    }
+
     // ---- battle-count refill: 500 tokens -> +1 對戰次數 ----
     if (p==='/api/tickets/buy' && req.method==='POST'){
       await readBody(req);
@@ -3322,7 +3361,7 @@ const server = http.createServer(async (req,res)=>{
           ...(acct.unlockedSpecials||[])])];
         room.game=newGame({sizeKey:room.game.sizeKey,
           specialMode:room.game.specialMode,dealOrder:room.game.dealOrder,level:room.poolLevel,
-          firstPlayer:room.game.firstPlayer,unlockedSpecials:room.poolUnlocked});
+          firstPlayer:room.game.firstPlayer,unlockedSpecials:room.poolUnlocked,cells:room.game.cells});
         room.status='playing';
         for (const other of room.joinRequests||[])
           if (other.accountId!==acct.id)
@@ -3489,7 +3528,7 @@ const server = http.createServer(async (req,res)=>{
           ...(acct.unlockedSpecials||[])])];
         room.game=newGame({sizeKey:room.game.sizeKey,
           specialMode:room.game.specialMode,dealOrder:room.game.dealOrder,level:room.poolLevel,
-          firstPlayer:room.game.firstPlayer,unlockedSpecials:room.poolUnlocked});
+          firstPlayer:room.game.firstPlayer,unlockedSpecials:room.poolUnlocked,cells:room.game.cells});
         room.status='playing';
         for (const other of room.joinRequests)
           joinOutcomes.set(other.accountId,{status:'declined',code:room.code,
@@ -3636,7 +3675,7 @@ if (require.main===module){
 module.exports={ server, store, PersistentStore, newGame, applyMove, scores, aiMove, chooseAiMove, evaluateBoard, sanitizeAiProfile, sanitizeAiDifficulty, learnFromPlayerMove,
   _test:{ resolveProviderLogin, mergeAccounts, awardIfFinished, createAccount,
     grantBindingReward, BINDING_REWARD_TOKENS, grantLevelCompensation, payLevelRewards, LEVEL_UP_COINS,
-    getOrCreateGuestAccount, publicAccount, levelFromXp, xpForLevel, xpToReachLevel, xpProgress, SPECIAL_POOL, MAX_LEVEL, accountHasProgress, appleClientSecret,
+    getOrCreateGuestAccount, applyUatSuperTest, refillUatSuperEnergy, publicAccount, levelFromXp, xpForLevel, xpToReachLevel, xpProgress, SPECIAL_POOL, MAX_LEVEL, accountHasProgress, appleClientSecret,
     adminConfig, adminEditPlayer, adminPlayerSummary, adminPlayerChats,
     canViewPlayerChats, createStaffAccount,
     ensureBootstrapStaff, claimOffer, grantToPlayer, validateOfferBody,
