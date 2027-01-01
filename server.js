@@ -45,21 +45,60 @@ const SPECIAL_POOL = [
   { id:'lock',    icon:'🔒', unlock:1 },
   { id:'bomb',    icon:'💣', unlock:1 },
   { id:'reverse', icon:'⇄',  unlock:1 },
-  { id:'seal',    icon:'⛔', unlock:2 },
-  { id:'boost',   icon:'⬆',  unlock:3 },
-  { id:'weaken',  icon:'⬇',  unlock:4 },
-  { id:'wild',    icon:'★',  unlock:5 },
-  { id:'extra',   icon:'↺',  unlock:6 },
-  { id:'swap',    icon:'⇋',  unlock:8 },
-  { id:'copy',    icon:'⧉',  unlock:10 },
-  { id:'repair',  icon:'✚',  unlock:10 },
+  { id:'seal',    icon:'⛔', unlock:5 },
+  { id:'boost',   icon:'⬆',  unlock:10 },
+  { id:'weaken',  icon:'⬇',  unlock:18 },
+  { id:'wild',    icon:'★',  unlock:28 },
+  { id:'extra',   icon:'↺',  unlock:40 },
+  { id:'swap',    icon:'⇋',  unlock:55 },
+  { id:'copy',    icon:'⧉',  unlock:75 },
+  { id:'repair',  icon:'✚',  unlock:99 },
 ];
 const BOARD_SIZES = { short:20, medium:36, long:50 };
 const ENERGY_CAP = 5, ENERGY_REGEN_MS = 12*60*1000;
+// v158 room lifecycle timing (env overrides exist only so tests can
+// exercise the real clock paths quickly; production defaults are fixed).
+const DISCONNECT_GRACE_MS = Math.max(0, parseInt(process.env.HEX_DISCONNECT_GRACE_MS)||5*60*1000);
+const FORFEIT_AFTER_MS = Math.max(0, parseInt(process.env.HEX_FORFEIT_AFTER_MS)||10*60*1000);
+// v162 idle: turn player 10 min without a move loses; last 30s shows
+// countdown + Continue (+3 min, repeatable). Env overrides for tests.
+const IDLE_LIMIT_MS = Math.max(0, parseInt(process.env.HEX_IDLE_LIMIT_MS)||10*60*1000);
+const IDLE_WARN_MS = Math.max(0, parseInt(process.env.HEX_IDLE_WARN_MS)||30*1000);
+const IDLE_EXTEND_MS = Math.max(0, parseInt(process.env.HEX_IDLE_EXTEND_MS)||3*60*1000);
 const STARTER_TOKENS = 300, WIN_TOKENS = 100, REVEAL_COST = 200;
 const TICKET_TOKEN_COST = 500; // 500 tokens refill 1 battle count (對戰次數)
 const BINDING_REWARD_TOKENS = 100; // one-time, first formal provider binding
-const XP_WIN = 100, XP_DRAW = 50, XP_LOSS = 30, XP_PER_LEVEL = 500, MAX_LEVEL = 10;
+const XP_WIN = 100, XP_DRAW = 50, XP_LOSS = 30, XP_PER_LEVEL = 500, MAX_LEVEL = 99;
+// v164 XP: board base win 80/100/130 (20/36/50), draw 50%, loss 30%.
+// AI difficulty scales that base x0.7/x1/x1.3 (easy/medium/hard, so medium
+// 36-cell stays 100/50/30). Winner-only bonuses stack ADDITIVELY on the
+// (difficulty-scaled) base: margin tier + PvP underdog, then round once.
+// Margin: 20: >=10 +5%, >=20 +10%; 36: >=20 +10%, >=40 +20%;
+//         50: >=30 +10%, >=60 +20%, >=90 +30%.
+// Underdog (PvP win only): +10% per full 10 levels below opponent, cap +50%.
+// Forfeit/idle wins get no margin bonus (game not played out).
+const XP_BOARD_WIN={20:80,36:100,50:130};
+const XP_MARGIN={20:[[20,10],[10,5]],36:[[40,20],[20,10]],50:[[90,30],[60,20],[30,10]]};
+function xpBreakdown({size=36,result='win',mode='room',aiDifficulty='medium',margin=0,levelGap=0,forfeit=false}={}){
+  const boardWin=XP_BOARD_WIN[size]||100;
+  const base0=result==='win'?boardWin:result==='draw'?boardWin*0.5:boardWin*0.3;
+  const diffFactor=mode==='ai'?({easy:0.7,medium:1,hard:1.3}[aiDifficulty]??1):1;
+  const base=base0*diffFactor;
+  let marginPct=0;
+  if(result==='win'&&!forfeit) for(const [need,pct] of (XP_MARGIN[size]||XP_MARGIN[36]))
+    if(margin>=need){marginPct=pct;break;}
+  const underdogPct=(mode==='room'&&result==='win'&&levelGap>0)
+    ?Math.min(50,Math.floor(levelGap/10)*10):0;
+  const total=Math.round(base*(1+(marginPct+underdogPct)/100));
+  return {boardWin,base:Math.round(base*100)/100,diffFactor,marginPct,underdogPct,total};
+}
+// v152: Lv1-10 need 500 XP each; from Lv11 the need compounds per level:
+// Lv11-19 x101%, 20-29 x102%, ... 90-99 x109%, rounded each level.
+const XP_TABLE=(()=>{const t={};let need=XP_PER_LEVEL;
+  for(let l=1;l<=MAX_LEVEL;l++){ if(l>10) need=Math.round(need*(1+Math.floor(l/10)/100)); t[l]=need; } return t; })();
+const LEVEL_UP_COINS = 1000; // v150: per level gained, plus energy refill to full
+function xpForLevel(level){ return XP_TABLE[Math.max(1,Math.min(MAX_LEVEL,level))]; }
+function xpToReachLevel(level){ let sum=0; for(let l=1;l<Math.min(MAX_LEVEL,level);l++) sum+=xpForLevel(l); return sum; }
 const TOKEN_PACKS = [ // legacy ids kept for /api/config compatibility
   { id:'pack_small', tokens:500 }, { id:'pack_large', tokens:1500 },
   { id:'pass_monthly', tokens:1000 },
@@ -67,10 +106,10 @@ const TOKEN_PACKS = [ // legacy ids kept for /api/config compatibility
 // Default shop catalog (admin/owner-editable, persisted). Prices are minor
 // units (HKD cents / TWD cents). Grants are credited by webhook only.
 const DEFAULT_PRODUCTS = [
-  { id:'pack_small', name:'代幣包 · 小', description:'500 代幣', kind:'tokens',
+  { id:'pack_small', name:'金幣包 · 小', description:'500 金幣', kind:'tokens',
     tokens:500, energy:0, revealCredits:0, passDays:0, active:true, sort:1,
     prices:{ hkd:1800, twd:7500 } },
-  { id:'pack_large', name:'代幣包 · 大', description:'1,500 代幣', kind:'tokens',
+  { id:'pack_large', name:'金幣包 · 大', description:'1,500 金幣', kind:'tokens',
     tokens:1500, energy:0, revealCredits:0, passDays:0, active:true, sort:2,
     prices:{ hkd:4500, twd:19000 } },
   { id:'energy_refill', name:'對戰次數補滿', description:'即刻補滿對戰次數（上限 5 次）', kind:'energy',
@@ -79,7 +118,7 @@ const DEFAULT_PRODUCTS = [
   { id:'reveal_pack', name:'公開手牌包', description:'5 次免費公開手牌', kind:'reveal',
     tokens:0, energy:0, revealCredits:5, passDays:0, active:true, sort:4,
     prices:{ hkd:1500, twd:6500 } },
-  { id:'pass_monthly', name:'月費 Pass（30 日）', description:'1,000 代幣 + 10 次免費公開手牌 + Pass 身份 30 日（一次性付款，唔自動續費）',
+  { id:'pass_monthly', name:'月費 Pass（30 日）', description:'1,000 金幣 + 10 次免費公開手牌 + Pass 身份 30 日（一次性付款，唔自動續費）',
     kind:'pass', tokens:1000, energy:0, revealCredits:10, passDays:30, active:true, sort:5,
     prices:{ hkd:3800, twd:16000 } },
 ];
@@ -87,6 +126,34 @@ const DEFAULT_PRODUCTS = [
 const uid = () => crypto.randomBytes(12).toString('hex');
 const randomToken = () => crypto.randomBytes(32).toString('base64url');
 const hashToken = t => crypto.createHash('sha256').update(String(t)).digest('hex');
+// Private-room password: optional, room mode only. The plaintext is never
+// stored or returned; rooms keep only a salted scrypt hash in memory.
+const ROOM_PASSWORD_MIN=4, ROOM_PASSWORD_MAX=20;
+function normalizeRoomPassword(v){
+  if (v===undefined||v===null) return '';
+  return String(v).trim();
+}
+function roomPasswordError(v){
+  const pw=normalizeRoomPassword(v);
+  if (!pw) return null;
+  return (pw.length<ROOM_PASSWORD_MIN||pw.length>ROOM_PASSWORD_MAX)
+    ? 'room_password_invalid' : null;
+}
+function hashRoomPassword(pw){
+  const salt=crypto.randomBytes(16).toString('hex');
+  const hash=crypto.scryptSync(pw,salt,32).toString('hex');
+  return {salt,hash};
+}
+function roomHasPassword(room){ return !!(room&&room.passwordHash&&room.passwordSalt); }
+function checkRoomPassword(room,v){
+  if (!roomHasPassword(room)) return null;
+  const pw=normalizeRoomPassword(v);
+  if (!pw) return 'room_password_required';
+  const got=crypto.scryptSync(pw,room.passwordSalt,32);
+  const want=Buffer.from(room.passwordHash,'hex');
+  return (got.length===want.length&&crypto.timingSafeEqual(got,want))
+    ? null : 'room_password_wrong';
+}
 function shuffle(arr, rng) {
   const a = arr.slice();
   for (let i=a.length-1;i>0;i--){ const j=Math.floor(rng()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
@@ -126,7 +193,12 @@ function baseUrl(req){
 }
 
 // ---------------------------------------------------------------- accounts model
-function levelFromXp(xp){ return Math.min(MAX_LEVEL, 1 + Math.floor((xp||0)/XP_PER_LEVEL)); }
+function levelFromXp(xp){ let level=1, rest=Math.max(0,xp||0);
+  while(level<MAX_LEVEL && rest>=xpForLevel(level)){ rest-=xpForLevel(level); level++; }
+  return level; }
+function xpProgress(xp){ const level=levelFromXp(xp);
+  if(level>=MAX_LEVEL) return { level, into:xpForLevel(MAX_LEVEL), need:null };
+  return { level, into:Math.max(0,(xp||0)-xpToReachLevel(level)), need:xpForLevel(level) }; }
 function normalizeAccount(a){
   a.providers = a.providers || {};
   if (a.deviceId && !a.providers.guest)
@@ -144,10 +216,66 @@ function normalizeAccount(a){
   if (a.bindingRewardClaimed === undefined)
     a.bindingRewardClaimed = !isGuestOnly(a);
   a.unlockedSpecials = a.unlockedSpecials || [];
+  // v152: pre-v152 accounts keep specials unlocked under the old Lv10 table
+  // forever (level itself is recomputed from cumulative XP, never drops:
+  // first 10 levels still cost 500 XP each).
+  if (!a.levelSystemV152){
+    const oldLevel=Math.min(10,1+Math.floor(Math.max(0,a.xp||0)/500));
+    const oldUnlock={lock:1,bomb:1,reverse:1,seal:2,boost:3,weaken:4,wild:5,extra:6,swap:8,copy:10,repair:10};
+    for(const [id,lv] of Object.entries(oldUnlock))
+      if(oldLevel>=lv && !a.unlockedSpecials.includes(id)) a.unlockedSpecials.push(id);
+    a.levelSystemV152=true;
+  }
   a.friends = [...new Set(Array.isArray(a.friends)?a.friends:[])];
   a.friendReqIn = [...new Set(Array.isArray(a.friendReqIn)?a.friendReqIn:[])];
   a.passUntil = a.passUntil || null;
+  a.pendingNotices = Array.isArray(a.pendingNotices) ? a.pendingNotices : [];
+  a.paidRooms = Array.isArray(a.paidRooms) ? a.paidRooms : [];
+  // v150 level rewards: levelRewardThrough = highest level already paid
+  // (undefined on pre-v150 accounts -> one-time compensation on next login).
+  if (a.levelRewardThrough !== undefined && a.levelRewardThrough !== null)
+    a.levelRewardThrough = Math.max(1, Math.min(MAX_LEVEL, Math.floor(a.levelRewardThrough)||1));
+  a.setupPrefs = sanitizeSetupPrefs(a.setupPrefs);
+  a.aiProfile = sanitizeAiProfile(a.aiProfile);
   return a;
+}
+const SETUP_PREF_VALUES={size:['short','medium','long'],special:['random','all','none'],dealOrder:['same','random'],aiDifficulty:['easy','medium','hard']};
+function sanitizeSetupPrefs(v){
+  if(!v||typeof v!=='object')return null;
+  const out={};
+  for(const [k,vals] of Object.entries(SETUP_PREF_VALUES)){
+    const val=v[k]===undefined&&k==='aiDifficulty'?'medium':v[k];
+    if(!vals.includes(val))return null;
+    out[k]=val;
+  }
+  return out;
+}
+// v106 adaptive computer: per-player tendencies learned from completed
+// vs-computer play. Rates are exponential moving averages in [0,1], so
+// recent games matter more and one game cannot swing the computer wildly.
+const AI_DIFFICULTIES=['easy','medium','hard'];
+const sanitizeAiDifficulty=v=>AI_DIFFICULTIES.includes(v)?v:'medium';
+function sanitizeAiProfile(v){
+  const n=(x,d=0)=>Number.isFinite(+x)?+x:d;
+  const rate=(x,d)=>Math.max(0,Math.min(1,n(x,d)));
+  v=v&&typeof v==='object'?v:{};
+  return { games:Math.max(0,Math.floor(n(v.games))), wins:Math.max(0,Math.floor(n(v.wins))),
+    losses:Math.max(0,Math.floor(n(v.losses))), draws:Math.max(0,Math.floor(n(v.draws))),
+    moves:Math.max(0,Math.floor(n(v.moves))), aggression:rate(v.aggression,.35),
+    specialRate:rate(v.specialRate,.15), highCardRate:rate(v.highCardRate,.25),
+    centerRate:rate(v.centerRate,.3), avgMargin:Math.max(-100,Math.min(100,n(v.avgMargin))) };
+}
+function learnFromPlayerMove(acct,g,card,q,r,scoreSwing){
+  if(!acct)return;
+  const prof=sanitizeAiProfile(acct.aiProfile), alpha=.08;
+  const ema=(old,val)=>old+(val-old)*alpha;
+  prof.moves++;
+  prof.aggression=ema(prof.aggression,Math.max(0,Math.min(1,scoreSwing/24)));
+  prof.specialRate=ema(prof.specialRate,card.type==='special'?1:0);
+  const highAt=g.size<=20?8:g.size<=36?14:19;
+  prof.highCardRate=ema(prof.highCardRate,card.type==='num'&&card.value>=highAt?1:0);
+  prof.centerRate=ema(prof.centerRate,Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r))<=1?1:0);
+  acct.aiProfile=prof;
 }
 function isGuestOnly(a){
   return !a.providers.google && !a.providers.apple && !a.providers.email;
@@ -195,14 +323,16 @@ function publicAccount(a, full){
     energy:a.energy, energyCap:ENERGY_CAP,
     nextEnergyAt: a.energy>=ENERGY_CAP ? null : a.energyUpdatedAt+ENERGY_REGEN_MS,
     tokens:a.tokens, xp:a.xp, level,
-    xpIntoLevel: level>=MAX_LEVEL ? XP_PER_LEVEL : a.xp % XP_PER_LEVEL,
-    xpForNextLevel: level>=MAX_LEVEL ? null : XP_PER_LEVEL,
+    xpIntoLevel: xpProgress(a.xp).into,
+    xpForNextLevel: xpProgress(a.xp).need,
     wins:a.wins, losses:a.losses, draws:a.draws,
     matchCount:(a.history||[]).length, hasProgress:accountHasProgress(a),
     revealCredits:a.revealCredits||0, unlockedSpecials:a.unlockedSpecials||[],
     bindingRewardClaimed:!!a.bindingRewardClaimed,
     bindingRewardTokens:BINDING_REWARD_TOKENS,
     passUntil:a.passUntil||null, passActive:!!(a.passUntil&&a.passUntil>Date.now()),
+    pendingNotices:(a.pendingNotices||[]).slice(),
+    setupPrefs:sanitizeSetupPrefs(a.setupPrefs), aiLearningGames:sanitizeAiProfile(a.aiProfile).games,
     createdAt:a.createdAt, lastLoginAt:a.lastLoginAt };
   if (full) out.history = a.history.slice(0,200);
   return out;
@@ -225,6 +355,7 @@ class PersistentStore {
     this.orders = [];               // Stripe orders, newest first
     this.chatHistory = new Map();   // sorted accountId pair -> {messages:[{id,accountId,name,text,at}],permanentBy:[accountId],permanentFrom:{accountId:cutoffMs}}
     this.usedResume = new Map();    // resume-token jti -> expiry (single-use ai/local recovery)
+    this.closedRooms = new Map();   // code -> tombstone so re-entry gets a clear reason
     this.dataFile = opts.dataFile !== undefined ? opts.dataFile
       : (process.env.DATA_FILE || path.join(__dirname, 'data.json'));
     this.databaseUrl = opts.databaseUrl !== undefined ? opts.databaseUrl
@@ -232,11 +363,12 @@ class PersistentStore {
     this.mode = this.databaseUrl ? 'postgres'
       : (this.dataFile === ':memory:' ? 'memory' : 'file');
     this._pgQueue = Promise.resolve();
+    this._version = 0; this._stale = false;
     this.ready = this._init();
   }
   serialize(){
     const entries = m => [...m.entries()].map(([k,v]) => ({ key:k, ...v }));
-    return { accounts:[...this.accounts.values()],
+    return { _v:this._version, accounts:[...this.accounts.values()],
       sessions:entries(this.sessions), magicTokens:entries(this.magicTokens),
       pendingMerges:entries(this.pendingMerges),
       adminSessions:entries(this.adminSessions), adminAudit:this.adminAudit,
@@ -244,10 +376,12 @@ class PersistentStore {
       offers:[...this.offers.values()], offerClaims:this.offerClaims,
       shopProducts:[...this.shopProducts.values()], orders:this.orders,
       chatHistory:[...this.chatHistory.entries()].map(([key,v])=>({key,...v})),
-      rooms:[...this.rooms.values()], usedResume:entries(this.usedResume) };
+      rooms:[...this.rooms.values()], usedResume:entries(this.usedResume),
+      closedRooms:[...this.closedRooms.values()] };
   }
   loadData(d){
     if (!d) return;
+    this._version = d._v || 0;
     for (const a of d.accounts || []) this.accounts.set(a.id, normalizeAccount(a));
     const load = (map, rows) => { for (const r of rows || []){ const {key,...v}=r; map.set(key,v); } };
     load(this.sessions, d.sessions); load(this.magicTokens, d.magicTokens);
@@ -263,11 +397,27 @@ class PersistentStore {
       if (r && r.key && Array.isArray(r.messages))
         this.chatHistory.set(r.key, normalizeChatRecord(r));
     pruneChatHistory(this.chatHistory);
-    // Rooms survive a restart/deploy when the store does (file/Postgres).
-    // Drop day-old rooms so abandoned games do not accumulate forever.
+    // v157 room lifecycle: a PvP room closes ONLY when (a) host leaves
+    // before anyone joins, or (b) both players have explicitly left.
+    // Deploy/restart/jumping out never closes it, so PvP rooms are
+    // never age-pruned on load. AI/local rooms keep the 24h cleanup.
     for (const r of d.rooms || [])
-      if (r && r.code && r.game && Date.now()-(r.updatedAt||r.createdAt||0) < 24*3600e3)
+      if (r && r.code && r.game &&
+          (r.mode==='room' || Date.now()-(r.updatedAt||r.createdAt||0) < 24*3600e3)){
+        for (const c of ['blue','red']){
+          const pl=r.players && r.players[c];
+          if (!pl) continue;
+          if (pl.present===undefined) pl.present=true; // legacy: unknown = still in
+          // v158: deploy/restart itself is not leaving. Players who had
+          // not explicitly left get a fresh disconnect-grace window
+          // from this restart to return.
+          if (pl.present!==false){ pl.lastSeenAt=Date.now(); pl.leftAt=null; pl.leaveKind=null; }
+        }
         this.rooms.set(r.code, r);
+      }
+    for (const t of d.closedRooms || [])
+      if (t && t.code && Date.now()-(t.closedAt||0) < 7*24*3600e3)
+        this.closedRooms.set(t.code, t);
     load(this.usedResume, d.usedResume);
     for (const [k,exp] of this.usedResume) if (exp < Date.now()) this.usedResume.delete(k);
     const now = Date.now();
@@ -296,16 +446,34 @@ class PersistentStore {
     }
   }
   save(){
+    // v156 optimistic version lock: an old instance (pre-deploy) must
+    // never overwrite a newer instance's state. Each save expects the
+    // stored _v to equal the version it loaded/last wrote.
+    if (this._stale) return;
+    const expected = this._version;
+    this._version = expected + 1;
     if (this.mode === 'file'){
+      try {
+        if (fs.existsSync(this.dataFile)){
+          const cur = JSON.parse(fs.readFileSync(this.dataFile,'utf8'));
+          if ((cur._v||0) !== expected){ this._stale=true;
+            console.error('store stale (file _v '+(cur._v||0)+' != '+expected+'), not overwriting'); return; }
+        }
+      } catch(e){ /* unreadable file: fall through and rewrite */ }
       const tmp = this.dataFile + '.tmp';
       fs.writeFileSync(tmp, JSON.stringify(this.serialize()));
       fs.renameSync(tmp, this.dataFile);
     } else if (this.mode === 'postgres'){
       const snapshot = JSON.stringify(this.serialize());
-      this._pgQueue = this._pgQueue.then(() => this.pool.query(
-        "INSERT INTO hex_store(key,data) VALUES('state',$1::jsonb) " +
-        'ON CONFLICT(key) DO UPDATE SET data=EXCLUDED.data', [snapshot]))
-        .catch(e => console.error('postgres save failed:', e.message));
+      this._pgQueue = this._pgQueue.then(async () => {
+        if (this._stale) return;
+        const r = await this.pool.query(
+          "INSERT INTO hex_store(key,data) VALUES('state',$1::jsonb) " +
+          "ON CONFLICT(key) DO UPDATE SET data=EXCLUDED.data " +
+          "WHERE COALESCE((hex_store.data->>'_v')::bigint,0)=$2", [snapshot, expected]);
+        if (!r.rowCount){ this._stale=true;
+          console.error('store stale (postgres _v != '+expected+'), not overwriting'); }
+      }).catch(e => console.error('postgres save failed:', e.message));
     }
   }
   flush(){ return this._pgQueue; }
@@ -329,7 +497,7 @@ const store = new PersistentStore();
 const roomCode = () => {
   const chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   let c = ''; for (let i=0;i<6;i++) c += chars[crypto.randomInt(chars.length)];
-  return store.getRoom(c) ? roomCode() : c;
+  return (store.getRoom(c) || store.closedRooms.has(c)) ? roomCode() : c;
 };
 
 // ---------------------------------------------------------------- account operations
@@ -339,6 +507,7 @@ function createAccount({ name, email, deviceId } = {}){
     createdAt:Date.now(), lastLoginAt:Date.now(), xp:0,
     energy:ENERGY_CAP, energyUpdatedAt:Date.now(), tokens:STARTER_TOKENS,
     wins:0, losses:0, draws:0, history:[], bindingRewardClaimed:false,
+    levelRewardThrough:1, pendingNotices:[], levelSystemV152:true,
     ledger:[{ at:Date.now(), type:'starter', tokens:STARTER_TOKENS }] });
   store.setAccount(a.id, a);
   return a;
@@ -358,9 +527,158 @@ function spendEnergy(acct){
   if (acct.energy === ENERGY_CAP) acct.energyUpdatedAt = Date.now();
   acct.energy--; store.save(); return true;
 }
+// v156: remember PvP rooms a player paid energy for, so a room lost
+// to a deploy/restart refunds the battle count instead of eating it.
+function recordPaidRoom(acct, room){
+  if (!acct || !room || room.mode!=='room') return;
+  acct.paidRooms = (acct.paidRooms||[]).filter(r=>r.code!==room.code);
+  acct.paidRooms.push({code:room.code, gameId:room.game&&room.game.gameId||null, at:Date.now()});
+  acct.paidRooms = acct.paidRooms.slice(-10);
+}
+function refundLostRoom(acct, code){
+  if (!acct) return false;
+  const i=(acct.paidRooms||[]).findIndex(r=>r.code===code);
+  if (i<0) return false;
+  acct.paidRooms.splice(i,1);
+  refreshEnergy(acct);
+  acct.energy=Math.min(ENERGY_CAP, acct.energy+1);
+  if (acct.energy>=ENERGY_CAP) acct.energyUpdatedAt=Date.now();
+  acct.pendingNotices=acct.pendingNotices||[];
+  acct.pendingNotices.push({id:uid(),type:'room_refund',code,at:Date.now()});
+  store.save(); return true;
+}
+// v157/v158 room lifecycle. Explicit leave counts immediately.
+// Disconnect / refresh / jumping out / deploy-restart does NOT count
+// until DISCONNECT_GRACE_MS (5 min) after the player's last room
+// activity (poll/action/rejoin, persisted as lastSeenAt). Spectators
+// never keep a room alive: only the two players count.
+function markPresent(room,color){
+  const pl=room&&room.players&&room.players[color];
+  if (pl){ pl.present=true; pl.leftAt=null; pl.leaveKind=null; pl.lastSeenAt=Date.now(); }
+}
+function touchPlayer(room,color){
+  const pl=room&&room.players&&room.players[color];
+  if (pl && pl.present!==false) pl.lastSeenAt=Date.now();
+}
+// When this player counts as having left, or null if still in/grace.
+function effectiveLeftAt(pl,now=Date.now()){
+  if (!pl) return null;
+  if (pl.present===false) return pl.leftAt || pl.lastSeenAt || now;
+  if (pl.lastSeenAt && now-pl.lastSeenAt > DISCONNECT_GRACE_MS)
+    return pl.lastSeenAt + DISCONNECT_GRACE_MS;
+  return null;
+}
+function roomShouldClose(room,now=Date.now()){
+  if (!room || room.mode!=='room') return false;
+  const blue=room.players.blue, red=room.players.red;
+  if (!red) return !!effectiveLeftAt(blue,now);       // host alone left
+  return !!effectiveLeftAt(blue,now) && !!effectiveLeftAt(red,now); // both left
+}
+function closeRoom(room,reason='both_left'){
+  // Unfinished game: refund battle counts paid for this room.
+  if (room.game && room.game.status!=='finished')
+    for (const c of ['blue','red']){
+      const pl=room.players[c];
+      const acct=pl&&pl.accountId?store.getAccount(pl.accountId):null;
+      if (acct) refundLostRoom(acct,room.code);
+    }
+  for (const r of room.joinRequests||[])
+    joinOutcomes.set(r.accountId,{status:'declined',code:room.code,at:Date.now()});
+  store.rooms.delete(room.code);
+  // Tombstone: entering the code afterwards explains the room closed
+  // because the players left, instead of a vague "invalid/expired".
+  store.closedRooms.set(room.code,{code:room.code,closedAt:Date.now(),reason,
+    players:['blue','red'].map(c=>room.players[c]&&room.players[c].accountId).filter(Boolean)});
+  store.save();
+}
+// Lazy lifecycle sweep: close rooms whose players have all left
+// (explicitly or past disconnect grace), whoever asks next —
+// including a spectator, who does not keep the room alive.
+function evaluateRoom(room,now=Date.now()){
+  if (!room || !roomShouldClose(room,now)) return false;
+  closeRoom(room, room.players.red ? 'both_left' : 'host_left_waiting');
+  return true;
+}
+function sweepRooms(now=Date.now()){
+  let closed=0;
+  for (const room of [...store.rooms.values()]) if (evaluateRoom(room,now)) closed++;
+  return closed;
+}
+// Abandonment state for a viewer: opponent counted as left, and from
+// when the remaining player may choose forfeit-win or cancel+refund.
+// Never automatic. Before the first move the host-seat question is
+// undecided (see report), so no forfeit choice is offered yet.
+function abandonmentState(room,viewerColor,now=Date.now()){
+  if (!room || room.mode!=='room' || !viewerColor || !room.players.red) return null;
+  const oppColor=viewerColor==='blue'?'red':'blue';
+  const leftAt=effectiveLeftAt(room.players[oppColor],now);
+  if (!leftAt) return null;
+  const started=room.status==='playing' && room.game && room.game.status==='playing' && (room.game.moveNo||0)>0;
+  const availableAt=leftAt+FORFEIT_AFTER_MS;
+  return { opponentColor:oppColor, opponentLeftAt:leftAt,
+    leaveKind:room.players[oppColor].present===false?'explicit':'disconnect',
+    forfeitAvailableAt:availableAt, forfeitAvailable:started && now>=availableAt,
+    pendingHostDecision:!started && oppColor==='blue' };
+}
+// v162 idle deadline on the game object (persisted with the room).
+function idleState(room,now=Date.now()){
+  if (!room || room.mode!=='room' || room.status!=='playing' || !room.players.red ||
+      !room.game || room.game.status!=='playing') return null;
+  const g=room.game;
+  if (!g.idleDeadlineAt || g.idleTurn!==g.turn){
+    g.idleTurn=g.turn; g.idleDeadlineAt=now+IDLE_LIMIT_MS; g.idleExtensions=0;
+  }
+  return { color:g.turn, deadlineAt:g.idleDeadlineAt,
+    warnAt:g.idleDeadlineAt-IDLE_WARN_MS, extensions:g.idleExtensions||0,
+    remainingMs:Math.max(0,g.idleDeadlineAt-now) };
+}
+function resetIdle(room){
+  const g=room&&room.game; if(!g) return;
+  g.idleTurn=g.turn; g.idleDeadlineAt=Date.now()+IDLE_LIMIT_MS; g.idleExtensions=0;
+}
+// Expired idle = turn player loses, opponent wins, normal settlement.
+function evaluateIdle(room,now=Date.now()){
+  const st=idleState(room,now);
+  if (!st || now<st.deadlineAt) return false;
+  const loser=st.color, winner=loser==='blue'?'red':'blue';
+  room.game.status='finished'; room.game.winner=winner;
+  room.game.forfeit={by:loser,claimedBy:winner,at:now,idle:true};
+  awardIfFinished(room); store.setRoom(room.code,room);
+  return true;
+}
 function addTokens(acct, amount, type){
   acct.tokens += amount;
   acct.ledger.push({ at:Date.now(), type, tokens:amount, balance:acct.tokens });
+}
+// v150: pay 1000 coins + full energy refill for every level in (from,to],
+// queue a popup notice. Returns coins paid.
+// v165: unlockFrom = level before this actual level-up; specials whose
+// unlock level falls in (unlockFrom,toLevel] ride along on the notice so
+// the client can intro each new card after the level-up popup. Cards the
+// account already has (manual grant / pre-v152 retained) never re-announce.
+// Compensation passes unlockFrom=level: old players get no unlock popups.
+function payLevelRewards(acct, fromLevel, toLevel, noticeType, unlockFrom=fromLevel){
+  const levels = Math.max(0, toLevel - fromLevel);
+  if (!levels) return 0;
+  const coins = levels * LEVEL_UP_COINS;
+  addTokens(acct, coins, noticeType==='level_comp' ? 'level_compensation' : 'level_up');
+  acct.energy = ENERGY_CAP; acct.energyUpdatedAt = Date.now();
+  acct.levelRewardThrough = Math.max(acct.levelRewardThrough||1, toLevel);
+  acct.pendingNotices = acct.pendingNotices || [];
+  const unlocks = SPECIAL_POOL
+    .filter(sp=>sp.unlock>unlockFrom && sp.unlock<=toLevel &&
+      !(acct.unlockedSpecials||[]).includes(sp.id))
+    .map(sp=>({ id:sp.id, level:sp.unlock }));
+  acct.pendingNotices.push({ id:uid(), type:noticeType, level:toLevel, levels, coins, unlocks, at:Date.now() });
+  return coins;
+}
+// One-time compensation for pre-v150 accounts: (level-1)*1000 + refill.
+// Idempotent via levelRewardThrough; new accounts start at 1.
+function grantLevelCompensation(acct){
+  if (!acct || acct.levelRewardThrough !== undefined && acct.levelRewardThrough !== null) return 0;
+  const level = levelFromXp(acct.xp);
+  acct.levelRewardThrough = 1;
+  return payLevelRewards(acct, 1, level, 'level_comp', level);
 }
 // One-time +100 token reward the first time an account gets a formal
 // provider (Google/Apple/email): guest binding, or a brand-new formal
@@ -449,11 +767,17 @@ function resolveProviderLogin({ provider, sub, email, name, currentAccount }){
 function mergeAccounts(from, to){
   const rewardAlreadyClaimed = !!(from.bindingRewardClaimed || to.bindingRewardClaimed);
   to.xp += from.xp; to.wins += from.wins; to.losses += from.losses; to.draws += from.draws;
+  to.levelRewardThrough = Math.max(to.levelRewardThrough||1, from.levelRewardThrough||1);
+  to.pendingNotices = [...(to.pendingNotices||[]), ...(from.pendingNotices||[])];
   to.tokens += from.tokens;
   to.revealCredits = (to.revealCredits||0) + (from.revealCredits||0);
   to.unlockedSpecials = [...new Set([...(to.unlockedSpecials||[]),
     ...(from.unlockedSpecials||[])])];
   if ((from.passUntil||0) > (to.passUntil||0)) to.passUntil = from.passUntil;
+  if ((sanitizeAiProfile(from.aiProfile).moves||0)>(sanitizeAiProfile(to.aiProfile).moves||0))
+    to.aiProfile=sanitizeAiProfile(from.aiProfile);
+  if (!sanitizeSetupPrefs(to.setupPrefs) && sanitizeSetupPrefs(from.setupPrefs))
+    to.setupPrefs = sanitizeSetupPrefs(from.setupPrefs);
   for (const c of store.offerClaims||[])
     if (c.accountId === from.id) c.accountId = to.id;
   refreshEnergy(from); refreshEnergy(to);
@@ -811,11 +1135,11 @@ function adminEditPlayer(acct, body, adminLabel){
   // Level is derived from XP. Setting level alone moves XP to that level
   // keeping progress inside the level; setting both must agree.
   if (next.level !== undefined && next.xp === undefined)
-    next.xp = (next.level - 1) * XP_PER_LEVEL + (acct.xp % XP_PER_LEVEL);
+    next.xp = xpToReachLevel(next.level) + Math.min(xpProgress(acct.xp).into, xpForLevel(next.level)-1);
   if (next.level !== undefined && next.xp !== undefined &&
       levelFromXp(next.xp) !== next.level)
     return { status:400, error:'level_xp_mismatch',
-      message:'等級同經驗唔夾：等級由經驗計算，500 XP 一級，最高 Lv.10。' };
+      message:'等級同經驗唔夾：等級由經驗計算，500 XP一級，最高 Lv.10。' };
   refreshEnergy(acct);
   const before = { name:acct.name, level:levelFromXp(acct.xp), xp:acct.xp,
     tokens:acct.tokens, energy:acct.energy,
@@ -1161,8 +1485,8 @@ function grantToPlayer(acct, body, adminLabel){
   const energy=body.energy===undefined?0:body.energy;
   if(!Number.isInteger(tokens)||tokens<0||tokens>1000000 ||
      !Number.isInteger(energy)||energy<0||energy>ENERGY_CAP)
-    return {status:400,error:'bad_value',message:'代幣／對戰次數數量唔啱。'};
-  if(!tokens && !energy) return {status:400,error:'no_changes',message:'要派代幣或者對戰次數。'};
+    return {status:400,error:'bad_value',message:'金幣／對戰次數數量唔啱。'};
+  if(!tokens && !energy) return {status:400,error:'no_changes',message:'要派金幣或者對戰次數。'};
   refreshEnergy(acct);
   const changes=[];
   if(tokens){ changes.push({field:'tokens',old:acct.tokens,new:acct.tokens+tokens});
@@ -1368,8 +1692,27 @@ function genBoard(size, rng){
   }
   return [...cells.values()].map(c=>({ ...c, owner:null, value:null, locked:false, special:null, specialOwner:null, prevOwner:null }));
 }
+// v163: opening hand (first 4 cards) holds at most 1 special card, so a
+// player never starts with a hand full of specials and no numbers to play.
+// Excess specials in the first 4 are swapped with number cards drawn at
+// random from the rest of the deck: card contents are unchanged, and draws
+// after the opening hand have no restriction. Always possible because
+// every deck keeps at least 4 number cards (specialCount <= perPlayer-4).
+function limitOpeningSpecials(cards, rng){
+  const a = cards.slice();
+  const opening = Math.min(4, a.length);
+  const excess = [];
+  let seen = 0;
+  for (let i=0;i<opening;i++)
+    if (a[i].type==='special' && ++seen>1) excess.push(i);
+  if (!excess.length) return a;
+  const numberAt = shuffle(
+    a.map((c,i)=>i).filter(i=>i>=opening && a[i].type==='num'), rng);
+  excess.forEach((pos,k)=>{ const j=numberAt[k]; [a[pos],a[j]]=[a[j],a[pos]]; });
+  return a;
+}
 function buildDecks(size, specialMode, level, rng, unlockedSpecials, dealOrder){
-  dealOrder = dealOrder==='random' ? 'random' : 'same';
+  dealOrder = dealOrder==='same' ? 'same' : 'random';
   const perPlayer = size/2;
   const pool = SPECIAL_POOL.filter(s=>s.unlock<=level ||
     (unlockedSpecials||[]).includes(s.id)).map(s=>s.id);
@@ -1388,25 +1731,30 @@ function buildDecks(size, specialMode, level, rng, unlockedSpecials, dealOrder){
   const template = shuffle(
     [...values.map(v=>({type:'num',value:v})), ...specials.map(s=>({type:'special',special:s}))],
     rng);
-  // Deal order (host setting): 'same' (default) = identical draw order;
-  // 'random' = identical card set (same numbers + specials), each side
-  // shuffled independently so only the order differs.
+  // Deal order (host setting): 'same' = identical draw order;
+  // 'random' (default) = identical card set (same numbers + specials), each
+  // side shuffled independently so only the order differs. Either way both
+  // sides hold the same contents and each opening hand is capped at
+  // 1 special (v163); in 'same' mode the cap is applied once to the shared
+  // order so both sides stay identical.
   const mk = (color, cards) => cards.map((c,i)=>({ id:color+'-'+i, ...c }));
   if (dealOrder==='random')
-    return { blue: mk('blue', shuffle(template, rng)),
-             red: mk('red', shuffle(template, rng)) };
-  return { blue: mk('blue', template), red: mk('red', template) };
+    return { blue: mk('blue', limitOpeningSpecials(shuffle(template, rng), rng)),
+             red: mk('red', limitOpeningSpecials(shuffle(template, rng), rng)) };
+  const ordered = limitOpeningSpecials(template, rng);
+  return { blue: mk('blue', ordered), red: mk('red', ordered) };
 }
-function newGame({ sizeKey='short', specialMode='random', level=1, firstPlayer='blue', unlockedSpecials, dealOrder='same' }){
-  dealOrder = dealOrder==='random' ? 'random' : 'same';
+function newGame({ sizeKey='short', specialMode='random', level=1, firstPlayer='blue', unlockedSpecials, dealOrder='random', aiDifficulty='medium', aiProfile=null }){
+  dealOrder = dealOrder==='same' ? 'same' : 'random';
   const size = BOARD_SIZES[sizeKey] || 20;
   const rng = mulberry(crypto.randomInt(2**31));
   const decks = buildDecks(size, specialMode, level, rng, unlockedSpecials, dealOrder);
   const game = {
     size, sizeKey, specialMode, dealOrder, level, firstPlayer, turn:firstPlayer,
+    aiDifficulty:sanitizeAiDifficulty(aiDifficulty), aiProfile:sanitizeAiProfile(aiProfile),
     cells: genBoard(size, rng),
     hands: { blue:[], red:[] }, decks,
-    status:'playing', winner:null, moveNo:0, lastMove:null, awarded:false,
+    status:'playing', winner:null, moveNo:0, lastMove:null, awarded:false, gameId:uid(),
   };
   for (const color of ['blue','red'])
     for (let i=0;i<4 && game.decks[color].length;i++) game.hands[color].push(game.decks[color].shift());
@@ -1427,8 +1775,7 @@ function flipWithNumber(g, placed, color){
   }
 }
 function applySpecialEffect(g, color, cell, effect){
-  // Shared by a normal special card and by Copy copying that effect at the
-  // copy cell. 'copy' itself is never an effect here (no recursive copy).
+  // Applies a normal special card's effect at its cell.
   const opp = color==='blue'?'red':'blue';
   const adj = neighbours(g,cell);
   const numbered = adj.filter(n=>n.owner==='blue'||n.owner==='red');
@@ -1439,7 +1786,14 @@ function applySpecialEffect(g, color, cell, effect){
     case 'seal': adj.filter(n=>n.owner===null).forEach(n=>{n.owner='sealed';}); break;
     case 'boost': numbered.filter(n=>n.owner===color).forEach(n=>{n.value+=2;}); break;
     case 'weaken': numbered.filter(n=>n.owner===opp).forEach(n=>{n.value=Math.max(1,n.value-2);}); break;
-    case 'repair': adj.filter(n=>n.owner==='neutral').forEach(n=>{n.owner=color;n.prevOwner=null;}); break;
+    case 'repair':
+      // Restore bombed neutral tiles to the player's colour, unlock
+      // adjacent locked numbers (either side), and unseal adjacent
+      // sealed cells back to empty playable cells.
+      adj.filter(n=>n.owner==='neutral').forEach(n=>{n.owner=color;n.prevOwner=null;});
+      numbered.forEach(n=>{n.locked=false;});
+      adj.filter(n=>n.owner==='sealed').forEach(n=>{n.owner=null;n.value=null;n.locked=false;n.special=null;n.specialOwner=null;n.prevOwner=null;});
+      break;
     case 'wild': numbered.filter(n=>n.owner===opp&&!n.locked).forEach(n=>{n.owner=color;}); break;
     case 'extra': return true;
     case 'swap': {
@@ -1451,14 +1805,7 @@ function applySpecialEffect(g, color, cell, effect){
   }
   return false;
 }
-function copyEffectOptions(g, cell){
-  // Distinct neighbouring special effects Copy may trigger. A neighbouring
-  // Copy cell is excluded, so copy can never recursively copy copy.
-  return [...new Set(neighbours(g,cell)
-    .filter(n=>n.owner==='special' && n.special && n.special!=='copy')
-    .map(n=>n.special))];
-}
-function applyMove(g, color, card, q, r, copyChoice){
+function applyMove(g, color, card, q, r){
   const cell = cellAt(g,q,r);
   if (!cell) return 'cell_not_found';
   if (cell.owner!==null) return 'cell_occupied';
@@ -1467,25 +1814,20 @@ function applyMove(g, color, card, q, r, copyChoice){
     cell.owner=color; cell.value=card.value; cell.special=null; cell.specialOwner=color;
     flipWithNumber(g, cell, color);
   } else if (card.special==='copy'){
-    const own = neighbours(g,cell).filter(n=>n.owner===color);
-    if (own.length){
-      // Adjacent own scored tile: copy the largest number, score + flip.
-      cell.owner=color; cell.value=Math.max(...own.map(n=>n.value||0));
+    // Copy the largest adjacent number from either side (own + opponent),
+    // owned by the player who played it, then flip smaller adjacent
+    // opponent numbers as normal (equal does not flip; locked immune).
+    // Bombed neutral tiles are neither side, so they are not a source.
+    // No adjacent number (empty/special/sealed only): wasted card,
+    // occupies the cell, scores nothing, no effect.
+    const numbered = neighbours(g,cell).filter(n=>n.owner==='blue'||n.owner==='red');
+    if (numbered.length){
+      cell.owner=color; cell.value=Math.max(...numbered.map(n=>n.value||0));
       cell.special='copy'; cell.specialOwner=color;
       flipWithNumber(g, cell, color);
     } else {
-      // No own number: player chooses one neighbouring special effect to
-      // trigger at the copy cell (non-scoring). Neither -> wasted card:
-      // still playable, occupies the cell, scores nothing, no effect.
-      const options = copyEffectOptions(g,cell);
-      if (options.length){
-        if (!copyChoice) return 'copy_choice_required';
-        if (!options.includes(copyChoice)) return 'copy_choice_invalid';
-      }
-      cell.owner='special'; cell.special='copy';
-      cell.copiedSpecial=options.length?copyChoice:null;
+      cell.owner='special'; cell.special='copy'; cell.copiedSpecial=null;
       cell.specialOwner=color; cell.value=null;
-      if (options.length) extraTurn = applySpecialEffect(g,color,cell,copyChoice);
     }
   } else {
     cell.owner='special'; cell.special=card.special; cell.specialOwner=color; cell.value=null;
@@ -1494,51 +1836,162 @@ function applyMove(g, color, card, q, r, copyChoice){
   const opp = color==='blue'?'red':'blue';
   g.moveNo++; g.lastMove={ color, q, r, card:card.special||card.value };
   if (g.decks[color].length) g.hands[color].push(g.decks[color].shift());
+  // Restored/edge states: an empty hand with cards still in deck draws.
+  for (const c of ['blue','red'])
+    if (!g.hands[c].length && g.decks[c].length) g.hands[c].push(g.decks[c].shift());
   const playable = g.cells.some(c=>c.owner===null);
   const cardsLeft = ['blue','red'].some(c=>g.hands[c].length||g.decks[c].length);
   if (!playable || !cardsLeft){
     g.status='finished';
     const s=scores(g); g.winner = s.blue===s.red?'draw':(s.blue>s.red?'blue':'red');
   } else {
+    // Preferred next player (extra turn keeps it), but never strand the
+    // turn on a player with no cards while the other side still has some
+    // (e.g. Combo as the very last card).
     g.turn = extraTurn ? color : opp;
-    // if next player has no cards, pass back
-    if (!g.hands[g.turn].length && g.hands[color].length) g.turn=color;
+    if (!g.hands[g.turn].length) g.turn = g.turn==='blue'?'red':'blue';
   }
   return null;
 }
-function aiMove(g){
-  const color='red'; let best=null;
-  for (const card of g.hands[color]){
+function cloneGame(g){ return JSON.parse(JSON.stringify(g)); }
+function legalMoves(g,color){
+  const out=[];
+  for (const card of g.hands[color]||[]){
     for (const cell of g.cells.filter(c=>c.owner===null)){
-      // Copy with no adjacent own number: AI tries every neighbouring
-      // special effect and keeps the best-scoring choice.
-      let choices=[null];
-      if (card.special==='copy' &&
-          !neighbours(g,cell).some(n=>n.owner===color))
-        choices=copyEffectOptions(g,cell);
-      for (const copyChoice of choices){
-        const clone = JSON.parse(JSON.stringify(g));
-        const cCard = clone.hands[color].find(c=>c.id===card.id);
-        clone.hands[color]=clone.hands[color].filter(c=>c.id!==card.id);
-        if (applyMove(clone,color,cCard,cell.q,cell.r,copyChoice)) continue;
-        const s=scores(clone), diff=s.red-s.blue + Math.random()*0.5;
-        if (!best||diff>best.diff) best={diff,cardId:card.id,q:cell.q,r:cell.r,copyChoice};
-      }
+      out.push({cardId:card.id,card,q:cell.q,r:cell.r});
     }
   }
-  return best;
+  return out;
 }
+function applyCandidate(g,color,mv){
+  const clone=cloneGame(g);
+  const card=clone.hands[color].find(c=>c.id===mv.cardId);
+  if(!card)return null;
+  clone.hands[color]=clone.hands[color].filter(c=>c.id!==mv.cardId);
+  if(applyMove(clone,color,card,mv.q,mv.r))return null;
+  return clone;
+}
+// Positional evaluation from `color`'s perspective. Immediate score is
+// dominant; adjacency potential, locked tiles, centre control, remaining
+// hand strength and learned player tendencies break the greedy ties that
+// made the old computer predictable.
+function evaluateBoard(g,color,profile){
+  const opp=color==='blue'?'red':'blue', s=scores(g), prof=sanitizeAiProfile(profile);
+  let v=(s[color]-s[opp])*10;
+  if(g.status==='finished')return v+(g.winner===color?10000:g.winner==='draw'?0:-10000);
+  const centerW=1.2+prof.centerRate*2.2;
+  for(const c of g.cells){
+    const dist=Math.max(Math.abs(c.q),Math.abs(c.r),Math.abs(c.q+c.r));
+    const centre=Math.max(0,3-dist);
+    if(c.owner===color||c.owner===opp){
+      const sign=c.owner===color?1:-1;
+      v+=sign*centre*centerW;
+      if(c.locked)v+=sign*(5+prof.aggression*7);
+      // A high tile surrounded by empties is vulnerable to flips.
+      const emptyAdj=neighbours(g,c).filter(n=>n.owner===null).length;
+      v-=sign*Math.max(0,(c.value||0)-8)*emptyAdj*.08*(1+prof.aggression);
+    }else if(c.owner==='special'&&c.specialOwner){
+      v+=(c.specialOwner===color?1:-1)*(2.2+prof.specialRate*2.5);
+    }else if(c.owner===null){
+      const adj=neighbours(g,c);
+      const own=adj.filter(n=>n.owner===color).length;
+      const foe=adj.filter(n=>n.owner===opp).length;
+      v+=(own-foe)*.55+centre*.35;
+      // Deny the player's favourite central / high-value flip lanes.
+      if(foe&&prof.aggression>.45)v-=foe*prof.aggression*.8;
+    }
+  }
+  const handValue=hand=>(hand||[]).reduce((sum,c)=>sum+(c.type==='special'?7+prof.specialRate*3:(c.value||0)*.28),0);
+  v+=handValue(g.hands[color])*.7;
+  // Preserve a high card longer against players who save theirs.
+  const ownHigh=Math.max(0,...(g.hands[color]||[]).filter(c=>c.type==='num').map(c=>c.value||0));
+  v+=ownHigh*prof.highCardRate*.18;
+  return v;
+}
+// Fair opponent model for hard search: never reads the player's hidden
+// hand. It samples representative cards from the unseen pool (player hand
+// + deck combined, order unknown) — a high, median and special threat.
+function modelledOpponentCards(g,color){
+  const opp=color==='blue'?'red':'blue';
+  const unseen=[...(g.hands[opp]||[]),...(g.decks[opp]||[])];
+  const nums=unseen.filter(c=>c.type==='num').sort((a,b)=>a.value-b.value);
+  const specials=unseen.filter(c=>c.type==='special');
+  const picks=[];
+  if(nums.length){picks.push(nums[nums.length-1]);picks.push(nums[Math.floor(nums.length/2)]);}
+  if(specials.length)picks.push(specials[0]);
+  return picks.map((c,i)=>({...c,id:'model-'+i}));
+}
+function opponentBestReply(g,color,profile){
+  const opp=color==='blue'?'red':'blue';
+  if(g.status!=='playing')return evaluateBoard(g,color,profile);
+  if(g.turn===color){
+    // Combo / extra turn: value the best follow-up we can actually play.
+    let best=-Infinity;
+    for(const mv of legalMoves(g,color)){
+      const next=applyCandidate(g,color,mv);
+      if(next)best=Math.max(best,evaluateBoard(next,color,profile));
+    }
+    return best===-Infinity?evaluateBoard(g,color,profile):best;
+  }
+  let worst=Infinity;
+  const modelCards=modelledOpponentCards(g,color);
+  for(const card of modelCards){
+    for(const cell of g.cells.filter(c=>c.owner===null)){
+      const clone=cloneGame(g);
+      clone.hands[opp]=[{...card}];
+      const cCard=clone.hands[opp][0];
+      clone.hands[opp]=[];
+      if(applyMove(clone,opp,cCard,cell.q,cell.r))continue;
+      worst=Math.min(worst,evaluateBoard(clone,color,profile));
+    }
+  }
+  return worst===Infinity?evaluateBoard(g,color,profile):worst;
+}
+function chooseAiMove(g,color='red',difficulty,profile){
+  difficulty=sanitizeAiDifficulty(difficulty||g.aiDifficulty);
+  profile=sanitizeAiProfile(profile||g.aiProfile);
+  const ranked=[];
+  for(const mv of legalMoves(g,color)){
+    const next=applyCandidate(g,color,mv);
+    if(!next)continue;
+    ranked.push({...mv,next,value:evaluateBoard(next,color,profile)});
+  }
+  if(!ranked.length)return null;
+  ranked.sort((a,b)=>b.value-a.value);
+  let chosen;
+  if(difficulty==='easy'){
+    // Mostly relaxed/random, sometimes a reasonable move; rarely optimal.
+    if(Math.random()<.68)chosen=ranked[Math.floor(Math.random()*ranked.length)];
+    else{
+      const lo=Math.floor(ranked.length*.35), hi=Math.max(lo+1,Math.floor(ranked.length*.85));
+      chosen=ranked[lo+Math.floor(Math.random()*(hi-lo))];
+    }
+  }else if(difficulty==='medium'){
+    // One-ply positional play with small noise.
+    chosen=ranked.map(m=>({m,v:m.value+Math.random()*7})).sort((a,b)=>b.v-a.v)[0].m;
+  }else{
+    // Hard: prune to the best candidates, then minimax against the fair
+    // modelled opponent reply. Learned tendencies enter evaluateBoard.
+    let best=-Infinity;
+    for(const cand of ranked.slice(0,16)){
+      const reply=opponentBestReply(cand.next,color,profile);
+      const total=cand.value*.35+reply*.65+Math.random()*.15;
+      if(total>best){best=total;chosen=cand;}
+    }
+  }
+  return {diff:chosen.value,cardId:chosen.cardId,q:chosen.q,r:chosen.r};
+}
+function aiMove(g){ return chooseAiMove(g,'red',g.aiDifficulty,g.aiProfile); }
 function runAiTurns(g){
-  // Loop so Combo (or Copy copying Combo) does not strand the game on red.
+  // Loop so Combo does not strand the game on red.
   let guard=0;
-  while (g.status==='playing' && g.turn==='red' && guard++<20){
+  while (g.status==='playing' && g.turn==='red' && guard++<200){
     const mv=aiMove(g); if (!mv) break;
     const ai=g.hands.red.find(c=>c.id===mv.cardId); if (!ai) break;
     g.hands.red=g.hands.red.filter(c=>c.id!==mv.cardId);
-    if (applyMove(g,'red',ai,mv.q,mv.r,mv.copyChoice)) break;
+    if (applyMove(g,'red',ai,mv.q,mv.r)) break;
   }
 }
-
 // ---------------------------------------------------------------- friends / presence
 const presence = new Map();      // accountId -> lastSeen ms (in-memory only)
 const joinOutcomes = new Map();  // accountId -> {status,code,color,token,hostName,at}
@@ -1565,20 +2018,27 @@ function activeRoomOf(accountId){
       return room.code;
   return null;
 }
-function friendSummary(a){
+function friendSummary(a,viewerId){
   const waitingRoom=waitingRoomOf(a.id);
   const spectateRoom=waitingRoom?null:activeRoomOf(a.id);
   const online=isOnline(a.id);
   return { id:a.id, name:a.name, level:levelFromXp(a.xp), online,
     waitingRoom, spectateRoom,
+    waitingRoomPrivate:!!(waitingRoom&&roomHasPassword(store.getRoom(waitingRoom))),
+    spectateRoomPrivate:!!(spectateRoom&&roomHasPassword(store.getRoom(spectateRoom))),
+    viewerIsPlayer:!!(viewerId&&((waitingRoom&&store.getRoom(waitingRoom)&&
+      [store.getRoom(waitingRoom).players.blue,store.getRoom(waitingRoom).players.red].some(pl=>pl&&pl.accountId===viewerId))||
+      (spectateRoom&&store.getRoom(spectateRoom)&&
+      [store.getRoom(spectateRoom).players.blue,store.getRoom(spectateRoom).players.red].some(pl=>pl&&pl.accountId===viewerId)))),
     status:waitingRoom?'waiting':spectateRoom?'in_game':online?'online':'offline' };
 }
 function friendsPayload(me){
+  sweepRooms();
   touchPresence(me);
   const out = joinOutcomes.get(me.id);
   if (out && Date.now()-out.at > 5*60*1000) joinOutcomes.delete(me.id);
   const friendList=(me.friends||[]).map(id=>store.getAccount(id))
-    .filter(a=>a && !isGuestOnly(a)).map(friendSummary);
+    .filter(a=>a && !isGuestOnly(a)).map(a=>friendSummary(a,me.id));
   return {
     friends:friendList,
     onlineCount:friendList.filter(f=>f.online).length,
@@ -1689,6 +2149,7 @@ function roomMessages(room, viewerColor){
 
 // ---------------------------------------------------------------- rooms / redaction
 function publicState(room, viewerColor){
+  evaluateIdle(room);
   const g=room.game, reveal = room.reveal.status==='accepted' || room.mode==='local';
   const spectator = !viewerColor;
   // Spectators never see hand contents (counts only via hands/deckCounts),
@@ -1697,13 +2158,15 @@ function publicState(room, viewerColor){
     ? g.hands[color]
     : g.hands[color].map(()=>({ hidden:true }));
   return {
-    code:room.code, mode:room.mode, status:room.status,
-    players:{ blue:room.players.blue?{name:playerDisplayName(room.players.blue)}:null,
-              red:room.players.red?{name:playerDisplayName(room.players.red)}:null },
+    code:room.code, mode:room.mode, status:room.status, privateRoom:roomHasPassword(room),
+    players:{ blue:room.players.blue?{name:playerDisplayName(room.players.blue),present:!effectiveLeftAt(room.players.blue),leftAt:effectiveLeftAt(room.players.blue)}:null,
+              red:room.players.red?{name:playerDisplayName(room.players.red),present:!effectiveLeftAt(room.players.red),leftAt:effectiveLeftAt(room.players.red)}:null },
+    abandonment:abandonmentState(room,viewerColor),
+    idle:idleState(room),
     you:viewerColor, spectator,
     spectators:(room.spectators||[]).map(sp=>({name:sp.name})),
-    firstPlayer:g.firstPlayer, turn:g.turn, moveNo:g.moveNo,
-    size:g.size, sizeKey:g.sizeKey, specialMode:g.specialMode, dealOrder:g.dealOrder||'same', level:g.level,
+    firstPlayer:g.firstPlayer, turn:g.turn, moveNo:g.moveNo, gameId:g.gameId||null,
+    size:g.size, sizeKey:g.sizeKey, specialMode:g.specialMode, dealOrder:g.dealOrder||'random', level:g.level,
     cells:g.cells, scores:scores(g), winner:g.winner, gameStatus:g.status,
     hands:{ blue:handFor('blue'), red:handFor('red') },
     deckCounts:{ blue:g.decks.blue.length, red:g.decks.red.length },
@@ -1732,24 +2195,53 @@ function awardIfFinished(room){
   const g=room.game;
   if (g.status!=='finished'||g.awarded) return;
   g.awarded=true;
+  for (const c of ['blue','red']){ const pl=room.players[c];
+    const a=pl&&pl.accountId?store.getAccount(pl.accountId):null;
+    if (a&&a.paidRooms) a.paidRooms=a.paidRooms.filter(r=>r.code!==room.code); }
   const s=scores(g);
+  if(room.mode==='ai'&&room.players.blue&&room.players.blue.accountId){
+    const learner=store.getAccount(room.players.blue.accountId);
+    if(learner){
+      const prof=sanitizeAiProfile(learner.aiProfile);
+      prof.games++;
+      if(g.winner==='blue')prof.wins++;else if(g.winner==='draw')prof.draws++;else prof.losses++;
+      prof.avgMargin+=(s.blue-s.red-prof.avgMargin)*.15;
+      learner.aiProfile=prof;
+    }
+  }
   for (const color of ['blue','red']){
     const p=room.players[color]; if(!p||!p.accountId) continue;
     const acct=store.getAccount(p.accountId); if(!acct) continue;
     const oppColor = color==='blue'?'red':'blue';
     const won=g.winner===color, draw=g.winner==='draw';
-    const xpEarned = won?XP_WIN:draw?XP_DRAW:XP_LOSS;
+    const oppAcct=room.players[oppColor]&&room.players[oppColor].accountId
+      ? store.getAccount(room.players[oppColor].accountId) : null;
+    const xpInfo=xpBreakdown({size:g.size,result:won?'win':draw?'draw':'loss',
+      mode:room.mode,aiDifficulty:g.aiDifficulty,
+      margin:Math.abs(s.blue-s.red),
+      levelGap:oppAcct?levelFromXp(oppAcct.xp)-levelFromXp(acct.xp):0,
+      forfeit:!!g.forfeit});
+    const xpEarned=xpInfo.total;
     const tokensEarned = won?WIN_TOKENS:0;
     if (won){ acct.wins++; addTokens(acct, WIN_TOKENS, 'win'); }
     else if (draw) acct.draws++; else acct.losses++;
+    const levelBefore = levelFromXp(acct.xp);
     acct.xp += xpEarned;
+    const levelAfter = levelFromXp(acct.xp);
+    // v150: level-up reward (refill + 1000 coins/level). Pre-v150 accounts
+    // that never claimed compensation get all unpaid levels here too.
+    const paidFrom = Math.min(levelBefore, acct.levelRewardThrough ?? 1);
+    const levelUpCoins = levelAfter>paidFrom
+      ? payLevelRewards(acct, paidFrom, levelAfter,
+          paidFrom<levelBefore ? 'level_comp' : 'level_up', levelBefore)
+      : 0;
     acct.history.unshift({
       at:new Date().toISOString(), mode:room.mode, sizeKey:g.sizeKey, boardSize:g.size,
       opponentType: room.mode==='ai' ? 'ai' : room.mode==='local' ? 'local' : 'player',
       opponentName: room.players[oppColor] ? playerDisplayName(room.players[oppColor]) : '對手',
       color, result: won?'win':draw?'draw':'loss',
       scoreFor:s[color], scoreAgainst:s[oppColor],
-      xpEarned, tokensEarned, levelAfter:levelFromXp(acct.xp) });
+      xpEarned, xpBreakdown:xpInfo, tokensEarned, levelAfter, levelUpCoins });
     acct.history = acct.history.slice(0,200);
   }
   store.save();
@@ -1826,8 +2318,17 @@ const server = http.createServer(async (req,res)=>{
       return send(res,200,{ providers:providerConfig(),
         user: me ? publicAccount(me,true) : null, persistence:store.mode }); }
     if (p==='/api/auth/me'){ touchSession(req,res,me);
+      if (me && grantLevelCompensation(me)) { store.save(); await store.flush(); }
       return send(res,200,{ user: me ? publicAccount(me,true) : null,
         providers:providerConfig() }); }
+    if (p==='/api/notices/ack' && req.method==='POST'){
+      const b=await readBody(req);
+      if (!me) return send(res,401,{error:'login_required'});
+      const ids=Array.isArray(b.ids)?b.ids:[];
+      me.pendingNotices=(me.pendingNotices||[]).filter(n=>!ids.includes(n.id));
+      store.save(); await store.flush();
+      return send(res,200,{ok:true,user:publicAccount(me,true)});
+    }
 
 
     // ---- legal draft pages ----
@@ -2397,6 +2898,15 @@ const server = http.createServer(async (req,res)=>{
       store.save();
       return send(res,200,{ok:true,user:publicAccount(me,true)});
     }
+    if (p==='/api/auth/setup-prefs' && req.method==='POST'){
+      if (!sameOriginOk(req)) return send(res,403,{error:'bad_origin'});
+      if (!me || isGuestOnly(me)) return send(res,401,{error:'login_required'});
+      const b=await readBody(req);
+      const prefs=sanitizeSetupPrefs(b);
+      if (!prefs) return send(res,400,{error:'bad_setup_prefs'});
+      me.setupPrefs=prefs; store.save();
+      return send(res,200,{ok:true,setupPrefs:prefs,user:publicAccount(me,true)});
+    }
     if (p==='/api/auth/guest' && req.method==='POST'){
       if (!sameOriginOk(req)) return send(res,403,{error:'bad_origin'});
       const b=await readBody(req);
@@ -2636,7 +3146,7 @@ const server = http.createServer(async (req,res)=>{
           account:publicAccount(me,true)});
       if (me.tokens<CHAT_PERMANENT_COST)
         return send(res,402,{error:'not_enough_tokens',
-          message:'代幣唔夠，要 100 代幣先可以永久保存對話。',
+          message:'金幣唔夠，要 100 金幣先可以永久保存對話。',
           account:publicAccount(me,true)});
       addTokens(me,-CHAT_PERMANENT_COST,'chat_permanent');
       rec.permanentBy.push(me.id);
@@ -2658,7 +3168,7 @@ const server = http.createServer(async (req,res)=>{
       addTokens(me,-TICKET_TOKEN_COST,'ticket_purchase');
       me.energy++;
       if (me.energy>=ENERGY_CAP) me.energyUpdatedAt=Date.now();
-      store.save();
+      store.save(); await store.flush();
       return send(res,200,{ok:true,account:publicAccount(me,true)});
     }
 
@@ -2672,18 +3182,20 @@ const server = http.createServer(async (req,res)=>{
       if (!me) createSession(res, req, acct);
       return acct;
     };
-    const makeRoom=(acct,mode,sizeKey,specialMode,dealOrder)=>{
+    const makeRoom=(acct,mode,sizeKey,specialMode,dealOrder,roomPassword='',aiDifficulty='medium')=>{
       const level=levelFromXp(acct.xp); // server-authoritative; never trust client level
       const code=roomCode();
       const room={ code, mode, status: mode==='room'?'waiting':'playing',
         createdAt:Date.now(), updatedAt:Date.now(),
-        players:{ blue:{name:acct.name,accountId:acct.id,token:uid()},
+        players:{ blue:{name:acct.name,accountId:acct.id,token:uid(),present:true,leftAt:null,leaveKind:null,lastSeenAt:Date.now()},
                   red: mode==='ai'?{name:'電腦',accountId:null,token:uid()}
                      : mode==='local'?{name:'紅方（同機）',accountId:null,token:uid()}:null },
-        game:newGame({sizeKey,specialMode,level,unlockedSpecials:acct.unlockedSpecials,dealOrder}),
+        game:newGame({sizeKey,specialMode,level,unlockedSpecials:acct.unlockedSpecials,dealOrder,aiDifficulty,aiProfile:acct.aiProfile}),
         poolLevel:level,poolUnlocked:(acct.unlockedSpecials||[]).slice(),
         creatorLevel:level,creatorUnlocked:(acct.unlockedSpecials||[]).slice(),
-        reveal:{status:'none',requestedBy:null}, joinRequests:[], messages:[], spectators:[] };
+        reveal:{status:'none',requestedBy:null}, joinRequests:[], messages:[], spectators:[],
+        ...(roomPassword?(()=>{const h=hashRoomPassword(roomPassword);
+          return {passwordSalt:h.salt,passwordHash:h.hash};})():{}) };
       store.setRoom(code,room);
       return room;
     };
@@ -2692,14 +3204,20 @@ const server = http.createServer(async (req,res)=>{
       localRedToken: room.mode==='local'?room.players.red.token:null,
       resumeToken: room.mode==='room'?null:makeResumeToken({
         accountId:acct.id, deviceId:deviceId||null, mode:room.mode,
-        sizeKey:room.game.sizeKey, specialMode:room.game.specialMode, dealOrder:room.game.dealOrder }),
+        sizeKey:room.game.sizeKey, specialMode:room.game.specialMode, dealOrder:room.game.dealOrder, aiDifficulty:room.game.aiDifficulty }),
       account:publicAccount(acct,true), state:publicState(room,'blue') });
     if (p==='/api/rooms' && req.method==='POST'){
       const b=await readBody(req);
+      const mode=['room','ai','local'].includes(b.mode)?b.mode:'room';
+      const roomPassword=mode==='room'?normalizeRoomPassword(b.roomPassword):'';
+      if (mode==='room'&&roomPasswordError(roomPassword))
+        return send(res,400,{error:'room_password_invalid'});
       const acct=playerAccount(b);
       if (!spendEnergy(acct)) return send(res,402,{error:'out_of_energy',account:publicAccount(acct)});
-      const mode=['room','ai','local'].includes(b.mode)?b.mode:'room';
-      return roomSession(makeRoom(acct,mode,b.sizeKey,b.specialMode,b.dealOrder),acct,b.deviceId);
+      const newRoom=makeRoom(acct,mode,b.sizeKey,b.specialMode,b.dealOrder,roomPassword,b.aiDifficulty);
+      recordPaidRoom(acct,newRoom); store.save();
+      await store.flush();
+      return roomSession(newRoom,acct,b.deviceId);
     }
     if (p==='/api/rooms/resume' && req.method==='POST'){
       const b=await readBody(req);
@@ -2714,19 +3232,45 @@ const server = http.createServer(async (req,res)=>{
         return send(res,403,{error:'bad_token'});
       store.usedResume.set(payload.jti,payload.exp);
       const acct=playerAccount(b);
-      const room=makeRoom(acct,payload.mode,payload.sizeKey,payload.specialMode,payload.dealOrder);
+      const room=makeRoom(acct,payload.mode,payload.sizeKey,payload.specialMode,payload.dealOrder,'',payload.aiDifficulty);
+      await store.flush();
       return roomSession(room,acct,b.deviceId,200);
     }
-    const m = p.match(/^\/api\/rooms\/([A-Z0-9]{6})(\/(join|move|rematch|reveal|join-request|join-decision|chat|spectate|spectate-leave))?$/);
+    const m = p.match(/^\/api\/rooms\/([A-Z0-9]{6})(\/(join|move|rematch|reveal|join-request|join-decision|chat|spectate|spectate-leave|leave|forfeit|idle-continue))?$/);
     if (m){
-      const room=store.getRoom(m[1]);
-      if (!room) return send(res,404,{error:'room_not_found'});
+      let room=store.getRoom(m[1]);
+      // A player arriving now still counts as returning only if the
+      // other player has not also left: evaluate BEFORE touching the
+      // caller, so both-left rooms close instead of resurrecting.
+      // Exception: the caller's own poll/action heartbeat (token) and
+      // explicit leave are handled below; evaluateRoom uses the
+      // opponent+caller timestamps as they stand, and a caller who
+      // is actively polling has a fresh lastSeenAt, so a live room
+      // with one player in it never closes here.
+      if (room && evaluateRoom(room)) room=null;
+      if (!room){
+        const b2=req.method==='POST'?await readBody(req):{};
+        const acct2=me||guestAccountByDevice(b2.deviceId);
+        const tomb=store.closedRooms.get(m[1]);
+        let refunded=false;
+        if (acct2 && refundLostRoom(acct2,m[1])) refunded=true;
+        if (refunded) await store.flush();
+        if (tomb) return send(res,410,{error:'room_closed',reason:tomb.reason,closedAt:tomb.closedAt,
+          refunded,account:acct2?publicAccount(acct2,true):undefined});
+        if (refunded)
+          return send(res,404,{error:'room_not_found',refunded:true,account:publicAccount(acct2,true)});
+        return send(res,404,{error:'room_not_found'});
+      }
       const action=m[3];
       if (!action && req.method==='GET'){
         const token=url.searchParams.get('token');
         const color = room.players.blue&&room.players.blue.token===token?'blue'
                     : room.players.red&&room.players.red.token===token?'red':null;
         if (color){
+          // Poll heartbeat refreshes disconnect grace; it does not
+          // undo an explicit leave (rejoin via room code does that).
+          if (room.players[color].present!==false){
+            touchPlayer(room,color); store.save(); }
           // Polling a live game counts as presence for the friends list.
           const acct=room.players[color].accountId &&
             store.getAccount(room.players[color].accountId);
@@ -2744,16 +3288,36 @@ const server = http.createServer(async (req,res)=>{
       const b=await readBody(req);
       if (action==='join'){
         if (room.mode!=='room') return send(res,400,{error:'not_a_room_game'});
+        // v156 rejoin: host or already-joined opponent entering their own
+        // room code resumes their seat (colour/hand/turn/score intact),
+        // never a new player, spectator, or invalid entry. Identity is
+        // the account (formal session, or guest device account).
+        const ident=me||guestAccountByDevice(b.deviceId);
+        if (ident){
+          const seat=room.players.blue&&room.players.blue.accountId===ident.id?'blue'
+                    :room.players.red&&room.players.red.accountId===ident.id?'red':null;
+          if (seat){
+            if (!me) createSession(res,req,ident);
+            markPresent(room,seat); store.setRoom(room.code,room);
+            await store.flush();
+            touchPresence(ident);
+            return send(res,200,{ code:room.code,color:seat,rejoined:true,
+              token:room.players[seat].token,
+              account:publicAccount(ident,true), state:publicState(room,seat) });
+          }
+        }
         if (room.players.red) return send(res,409,{error:'room_full'});
+        const pwErr=checkRoomPassword(room,b.roomPassword);
+        if (pwErr) return send(res,403,{error:pwErr,privateRoom:true});
         const acct=playerAccount(b);
         if (!spendEnergy(acct)) return send(res,402,{error:'out_of_energy',account:publicAccount(acct)});
-        room.players.red={name:acct.name,accountId:acct.id,token:uid()};
+        room.players.red={name:acct.name,accountId:acct.id,token:uid(),present:true,leftAt:null,leaveKind:null,lastSeenAt:Date.now()};
         // Pool follows the HIGHER of the two players' levels (max Lv10);
         // offer-unlocked specials from either player join the pool (union),
         // so both decks stay identical. Game has not started (waiting),
         // so rebuild board/decks now with the agreed pool.
         const joinerLevel=levelFromXp(acct.xp);
-        room.poolLevel=Math.min(10,Math.max(room.creatorLevel||room.game.level,joinerLevel));
+        room.poolLevel=Math.min(MAX_LEVEL,Math.max(room.creatorLevel||room.game.level,joinerLevel));
         room.poolUnlocked=[...new Set([...(room.creatorUnlocked||[]),
           ...(acct.unlockedSpecials||[])])];
         room.game=newGame({sizeKey:room.game.sizeKey,
@@ -2765,6 +3329,8 @@ const server = http.createServer(async (req,res)=>{
             joinOutcomes.set(other.accountId,{status:'declined',code:room.code,
               hostName:playerDisplayName(room.players.blue),at:Date.now()});
         room.joinRequests=[];
+        recordPaidRoom(acct,room);
+        store.setRoom(room.code,room); await store.flush();
         return send(res,200,{ code:room.code,color:'red',token:room.players.red.token,
           account:publicAccount(acct,true), state:publicState(room,'red') });
       }
@@ -2778,6 +3344,8 @@ const server = http.createServer(async (req,res)=>{
         normalizeAccount(me);
         if (!me.friends.includes(hostId))
           return send(res,403,{error:'not_friends'});
+        const pwErr=checkRoomPassword(room,b.roomPassword);
+        if (pwErr) return send(res,403,{error:pwErr,privateRoom:true});
         refreshEnergy(me);
         if (me.energy<1) return send(res,402,{error:'out_of_energy',
           account:publicAccount(me)});
@@ -2787,6 +3355,7 @@ const server = http.createServer(async (req,res)=>{
         joinOutcomes.set(me.id,{status:'pending',code:room.code,
           hostName:playerDisplayName(room.players.blue),at:Date.now()});
         touchPresence(me);
+        store.setRoom(room.code,room); await store.flush();
         return send(res,200,{ok:true,pending:true});
       }
       if (action==='spectate'){
@@ -2802,6 +3371,8 @@ const server = http.createServer(async (req,res)=>{
         normalizeAccount(me);
         if (!playerIds.some(id=>id&&me.friends.includes(id)))
           return send(res,403,{error:'not_friends'});
+        const pwErr=checkRoomPassword(room,b.roomPassword);
+        if (pwErr) return send(res,403,{error:pwErr,privateRoom:true});
         room.spectators=room.spectators||[];
         let spec=room.spectators.find(sp=>sp.accountId===me.id);
         if (!spec){
@@ -2811,16 +3382,83 @@ const server = http.createServer(async (req,res)=>{
           room.spectators.push(spec);
         }
         touchPresence(me);
+        store.setRoom(room.code,room); await store.flush();
         return send(res,200,{ code:room.code, spectator:true, token:spec.token,
           state:publicState(room,null) });
       }
+      if (action==='leave'){
+        // v157: explicit leave. Identity = player token or account.
+        const ident=me||guestAccountByDevice(b.deviceId);
+        const seat=room.players.blue&&((b.token&&room.players.blue.token===b.token)||(ident&&room.players.blue.accountId===ident.id))?'blue'
+                  :room.players.red&&((b.token&&room.players.red.token===b.token)||(ident&&room.players.red.accountId===ident.id))?'red':null;
+        if (!seat) return send(res,403,{error:'bad_token'});
+        if (room.mode!=='room') return send(res,200,{ok:true,closed:false});
+        room.players[seat].present=false;
+        room.players[seat].leftAt=Date.now();
+        room.players[seat].leaveKind='explicit';
+        room.players[seat].lastSeenAt=Date.now();
+        const closed=roomShouldClose(room);
+        if (closed) closeRoom(room,room.players.red?'both_left':'host_left_waiting');
+        else store.setRoom(room.code,room);
+        await store.flush();
+        const acct=room.players[seat].accountId?store.getAccount(room.players[seat].accountId):null;
+        return send(res,200,{ok:true,closed,color:seat,
+          account:acct?publicAccount(acct,true):undefined});
+      }
+      if (action==='idle-continue'){
+        const ident=me||guestAccountByDevice(b.deviceId);
+        const seat=room.players.blue&&((b.token&&room.players.blue.token===b.token)||(ident&&room.players.blue.accountId===ident.id))?'blue'
+                  :room.players.red&&((b.token&&room.players.red.token===b.token)||(ident&&room.players.red.accountId===ident.id))?'red':null;
+        if (!seat) return send(res,403,{error:'bad_token'});
+        evaluateIdle(room);
+        const st=idleState(room);
+        if (!st || st.color!==seat) return send(res,409,{error:'idle_not_your_turn',idle:st});
+        const remain=st.deadlineAt-Date.now();
+        if (remain<=0 || remain>IDLE_WARN_MS)
+          return send(res,409,{error:'idle_continue_not_available',idle:st});
+        room.game.idleDeadlineAt=Date.now()+IDLE_EXTEND_MS;
+        room.game.idleExtensions=(room.game.idleExtensions||0)+1;
+        markPresent(room,seat); store.setRoom(room.code,room); await store.flush();
+        return send(res,200,{ok:true,idle:idleState(room),state:publicState(room,seat)});
+      }
+      if (action==='forfeit'){
+        // v158: opponent left (explicit, or disconnect grace expired)
+        // over FORFEIT_AFTER_MS ago. Remaining player chooses; the
+        // server never auto-judges. win = forfeit victory + normal
+        // settlement; cancel = close room, refund both battle counts.
+        const ident=me||guestAccountByDevice(b.deviceId);
+        const seat=room.players.blue&&((b.token&&room.players.blue.token===b.token)||(ident&&room.players.blue.accountId===ident.id))?'blue'
+                  :room.players.red&&((b.token&&room.players.red.token===b.token)||(ident&&room.players.red.accountId===ident.id))?'red':null;
+        if (!seat) return send(res,403,{error:'bad_token'});
+        markPresent(room,seat);
+        const ab=abandonmentState(room,seat);
+        if (!ab || !ab.forfeitAvailable)
+          return send(res,409,{error:'forfeit_not_available',abandonment:ab});
+        const acct=room.players[seat].accountId?store.getAccount(room.players[seat].accountId):null;
+        if (b.choice==='cancel'){
+          closeRoom(room,'cancelled_after_abandon');
+          await store.flush();
+          return send(res,200,{ok:true,closed:true,cancelled:true,
+            account:acct?publicAccount(acct,true):undefined});
+        }
+        if (b.choice!=='win') return send(res,400,{error:'bad_choice'});
+        room.game.status='finished'; room.game.winner=seat;
+        room.game.forfeit={by:ab.opponentColor,claimedBy:seat,at:Date.now()};
+        awardIfFinished(room); store.setRoom(room.code,room);
+        await store.flush();
+        return send(res,200,{ok:true,closed:false,forfeitWin:true,
+          account:acct?publicAccount(acct,true):undefined,
+          state:publicState(room,seat)});
+      }
       if (action==='spectate-leave'){
         room.spectators=(room.spectators||[]).filter(sp=>sp.token!==b.token);
+        store.setRoom(room.code,room); await store.flush();
         return send(res,200,{ok:true});
       }
       const color = room.players.blue&&room.players.blue.token===b.token?'blue'
                   : room.players.red&&room.players.red.token===b.token?'red':null;
       if (!color) return send(res,403,{error:'bad_token'});
+      markPresent(room,color); // acting in the room = back in it
       if (action==='join-decision'){
         if (color!=='blue'||room.mode!=='room')
           return send(res,403,{error:'host_only'});
@@ -2831,6 +3469,7 @@ const server = http.createServer(async (req,res)=>{
         if (!b.accept){
           joinOutcomes.set(reqEntry.accountId,{status:'declined',code:room.code,
             hostName:playerDisplayName(room.players.blue),at:Date.now()});
+          store.setRoom(room.code,room); await store.flush();
           return send(res,200,{ state:publicState(room,color) });
         }
         if (room.players.red||room.status!=='waiting')
@@ -2843,9 +3482,9 @@ const server = http.createServer(async (req,res)=>{
             reason:'out_of_energy',hostName:playerDisplayName(room.players.blue),at:Date.now()});
           return send(res,402,{error:'out_of_energy'});
         }
-        room.players.red={name:acct.name,accountId:acct.id,token:uid()};
+        room.players.red={name:acct.name,accountId:acct.id,token:uid(),present:true,leftAt:null,leaveKind:null,lastSeenAt:Date.now()};
         const joinerLevel=levelFromXp(acct.xp);
-        room.poolLevel=Math.min(10,Math.max(room.creatorLevel||room.game.level,joinerLevel));
+        room.poolLevel=Math.min(MAX_LEVEL,Math.max(room.creatorLevel||room.game.level,joinerLevel));
         room.poolUnlocked=[...new Set([...(room.creatorUnlocked||[]),
           ...(acct.unlockedSpecials||[])])];
         room.game=newGame({sizeKey:room.game.sizeKey,
@@ -2856,8 +3495,10 @@ const server = http.createServer(async (req,res)=>{
           joinOutcomes.set(other.accountId,{status:'declined',code:room.code,
             hostName:playerDisplayName(room.players.blue),at:Date.now()});
         room.joinRequests=[];
+        recordPaidRoom(acct,room);
         joinOutcomes.set(acct.id,{status:'approved',code:room.code,color:'red',
           token:room.players.red.token,hostName:playerDisplayName(room.players.blue),at:Date.now()});
+        store.setRoom(room.code,room); await store.flush();
         return send(res,200,{ state:publicState(room,color) });
       }
       if (action==='chat'){
@@ -2866,6 +3507,7 @@ const server = http.createServer(async (req,res)=>{
         const text=String(b.text||'').trim().slice(0,200);
         if (!text) return send(res,400,{error:'empty_message'});
         recordChatMessage(room,color,text);
+        store.setRoom(room.code,room); await store.flush();
         return send(res,200,{ state:publicState(room,color) });
       }
       if (action==='move'){
@@ -2873,13 +3515,23 @@ const server = http.createServer(async (req,res)=>{
         if (room.status!=='playing') return send(res,409,{error:'waiting_for_opponent'});
         if (g.status!=='playing') return send(res,409,{error:'game_finished'});
         if (g.turn!==color) return send(res,409,{error:'not_your_turn'});
+        evaluateIdle(room); if (g.status!=='playing') return send(res,409,{error:'game_finished',state:publicState(room,color)});
         const idx=g.hands[color].findIndex(c=>c.id===b.cardId);
         if (idx<0) return send(res,400,{error:'card_not_in_hand'});
         const [card]=g.hands[color].splice(idx,1);
-        const err=applyMove(g,color,card,parseInt(b.q),parseInt(b.r),b.copyChoice);
+        const beforeScores=scores(g);
+        const err=applyMove(g,color,card,parseInt(b.q),parseInt(b.r));
         if (err){ g.hands[color].splice(idx,0,card); return send(res,400,{error:err}); }
+        if(room.mode==='ai'&&color==='blue'){
+          const afterScores=scores(g);
+          const swing=(afterScores.blue-afterScores.red)-(beforeScores.blue-beforeScores.red);
+          const learner=room.players.blue.accountId?store.getAccount(room.players.blue.accountId):null;
+          learnFromPlayerMove(learner,g,card,parseInt(b.q),parseInt(b.r),swing);
+        }
         if (room.mode==='ai') runAiTurns(g);
+        resetIdle(room);
         awardIfFinished(room); store.setRoom(room.code,room);
+        await store.flush();
         return send(res,200,{ state:publicState(room,color) });
       }
       if (action==='rematch'){
@@ -2911,13 +3563,17 @@ const server = http.createServer(async (req,res)=>{
         }
         for (const {acct} of payers) spendEnergy(acct);
         const nextFirst = room.game.firstPlayer==='blue'?'red':'blue';
+        const hostAcct=room.players.blue&&room.players.blue.accountId?store.getAccount(room.players.blue.accountId):null;
         room.game=newGame({sizeKey:room.game.sizeKey,specialMode:room.game.specialMode,
-          dealOrder:room.game.dealOrder,
+          dealOrder:room.game.dealOrder,aiDifficulty:room.game.aiDifficulty,
+          aiProfile:hostAcct?hostAcct.aiProfile:room.game.aiProfile,
           level:room.poolLevel||room.game.level,firstPlayer:nextFirst,
           unlockedSpecials:room.poolUnlocked||[]});
         room.reveal={status:'none',requestedBy:null}; room.status='playing';
         room.joinRequests=[]; room.messages=[];
+        for (const {acct} of payers) recordPaidRoom(acct,room);
         if (room.mode==='ai') runAiTurns(room.game);
+        store.setRoom(room.code,room); await store.flush();
         const mine=payers.find(x=>x.color===color);
         return send(res,200,{ state:publicState(room,color),
           account:mine?publicAccount(mine.acct,true):undefined });
@@ -2925,6 +3581,7 @@ const server = http.createServer(async (req,res)=>{
       if (action==='reveal'){
         if (room.mode==='local'){
           room.reveal={status:'accepted',requestedBy:color};
+          store.setRoom(room.code,room); await store.flush();
           return send(res,200,{ state:publicState(room,color) });
         }
         if (room.mode==='ai' && b.op==='request'){
@@ -2936,6 +3593,7 @@ const server = http.createServer(async (req,res)=>{
             else if(acct.tokens<REVEAL_COST) return send(res,402,{error:'not_enough_tokens'});
             else { addTokens(acct,-REVEAL_COST,'reveal_hand'); store.save(); } }
           room.reveal={status:'accepted',requestedBy:color};
+          store.setRoom(room.code,room); await store.flush();
           return send(res,200,{ state:publicState(room,color) });
         }
         if (b.op==='request'){ room.reveal={status:'requested',requestedBy:color}; }
@@ -2949,6 +3607,7 @@ const server = http.createServer(async (req,res)=>{
             else { addTokens(acct,-REVEAL_COST,'reveal_hand'); store.save(); } }
           room.reveal.status='accepted';
         } else return send(res,400,{error:'bad_reveal_op'});
+        store.setRoom(room.code,room); await store.flush();
         return send(res,200,{ state:publicState(room,color) });
       }
     }
@@ -2961,14 +3620,23 @@ const server = http.createServer(async (req,res)=>{
   }catch(e){ console.error(e); return send(res,500,{error:'server_error'}); }
 });
 if (require.main===module){
+  // v150: on deploy/restart, flush queued writes before exiting so a
+  // just-finished settlement or just-started game is not lost.
+  let shuttingDown=false;
+  const shutdown=async sig=>{ if(shuttingDown)return; shuttingDown=true;
+    console.log('received '+sig+', flushing store…');
+    try{ await store.flush(); }catch(e){ console.error('flush on shutdown failed:',e.message); } // v156 flush only
+    process.exit(0); };
+  process.on('SIGTERM',()=>shutdown('SIGTERM'));
+  process.on('SIGINT',()=>shutdown('SIGINT'));
   store.ready.then(() => server.listen(PORT, () =>
     console.log('hex-number-battle listening on '+PORT+' persistence='+store.mode)))
     .catch(e => { console.error('store init failed:', e); process.exit(1); });
 }
-module.exports={ server, store, PersistentStore, newGame, applyMove, scores, copyEffectOptions, aiMove,
+module.exports={ server, store, PersistentStore, newGame, applyMove, scores, aiMove, chooseAiMove, evaluateBoard, sanitizeAiProfile, sanitizeAiDifficulty, learnFromPlayerMove,
   _test:{ resolveProviderLogin, mergeAccounts, awardIfFinished, createAccount,
-    grantBindingReward, BINDING_REWARD_TOKENS,
-    getOrCreateGuestAccount, publicAccount, levelFromXp, accountHasProgress, appleClientSecret,
+    grantBindingReward, BINDING_REWARD_TOKENS, grantLevelCompensation, payLevelRewards, LEVEL_UP_COINS,
+    getOrCreateGuestAccount, publicAccount, levelFromXp, xpForLevel, xpToReachLevel, xpProgress, SPECIAL_POOL, MAX_LEVEL, accountHasProgress, appleClientSecret,
     adminConfig, adminEditPlayer, adminPlayerSummary, adminPlayerChats,
     canViewPlayerChats, createStaffAccount,
     ensureBootstrapStaff, claimOffer, grantToPlayer, validateOfferBody,
@@ -2976,4 +3644,6 @@ module.exports={ server, store, PersistentStore, newGame, applyMove, scores, cop
     validateProductBody, findCoupon, discountedAmount, providerConfig,
     parseEmailAddress, sendEmail, brevoSend, magicRate,
     presence, joinOutcomes, friendsPayload, normalizeAccount, accountDisplayName, playerDisplayName, publicState,
-    chatPairKey, pruneChatHistory, CHAT_RETENTION_MS, CHAT_PERMANENT_COST } };
+    chatPairKey, pruneChatHistory, CHAT_RETENTION_MS, CHAT_PERMANENT_COST,
+    effectiveLeftAt, roomShouldClose, evaluateRoom, sweepRooms, abandonmentState,
+    xpBreakdown, DISCONNECT_GRACE_MS, FORFEIT_AFTER_MS, IDLE_LIMIT_MS, IDLE_WARN_MS, IDLE_EXTEND_MS, idleState, evaluateIdle, resetIdle } };
