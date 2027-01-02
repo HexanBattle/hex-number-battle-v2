@@ -130,6 +130,13 @@ let sfxMoveSeen=null,sfxOwnMove=false,sfxEndSeen=null;
 const hexReturningPlayer=!!(localStorage.getItem('hexDeviceId')||localStorage.getItem('hexName'));
 let deviceId=localStorage.getItem('hexDeviceId');
 if(!deviceId){deviceId=Math.random().toString(36).slice(2)+Date.now();localStorage.setItem('hexDeviceId',deviceId);}
+// UAT manx2 is manual-only: never prefill or remember that name.
+const isManx2Name=v=>String(v||'').trim().toLowerCase()==='manx2';
+const rememberName=v=>{ if(isManx2Name(v)) localStorage.removeItem('hexName');
+  else localStorage.setItem('hexName',v); };
+if(isManx2Name(localStorage.getItem('hexName'))) localStorage.removeItem('hexName');
+try{const op=JSON.parse(localStorage.getItem('hexOfflineProfile')||'null');
+  if(op&&isManx2Name(op.name))localStorage.removeItem('hexOfflineProfile');}catch(e){}
 $('name').value=localStorage.getItem('hexName')||'';
 // Collection hexes: distinct-colour SVG icon per card, no emoji.
 document.querySelectorAll('[data-special-card]').forEach(el=>{
@@ -153,7 +160,7 @@ function rulesDemo(){
   atk.classList.remove('hex-drop-in');pulse.classList.remove('pulse-ring');
   atk.setAttribute('opacity','0');pulse.setAttribute('opacity','0');
   flips.forEach(g=>{g.classList.remove('flip-anim');
-    g.querySelector('.rflip-img').setAttribute('href','/img/tile-red.webp?v=20270102v182-uat');});
+    g.querySelector('.rflip-img').setAttribute('href','/img/tile-red.webp?v=20270102v183-uat');});
   keeps.forEach(g=>g.classList.remove('keep-pulse'));
   fb.concat(kb).forEach(g=>g.setAttribute('opacity','0'));
   if(stage){stage.textContent=t('rStagePlace');stage.setAttribute('fill','#bae6fd');}
@@ -161,7 +168,7 @@ function rulesDemo(){
   const cells=[...document.querySelectorAll('.rscore-cell')];
   const scoreFlips=[...document.querySelectorAll('.rscore-flip')];
   scoreFlips.forEach(g=>{g.classList.remove('flip-anim');
-    g.querySelector('.rscore-flip-img').setAttribute('href','/img/tile-'+g.dataset.start+'.webp?v=20270102v182-uat');});
+    g.querySelector('.rscore-flip-img').setAttribute('href','/img/tile-'+g.dataset.start+'.webp?v=20270102v183-uat');});
   const moves=[...document.querySelectorAll('.rmove-cell')].sort((a,b)=>a.dataset.move-b.dataset.move);
   const empties=[...document.querySelectorAll('.rscore-empty')];
   const rings=[...document.querySelectorAll('.rcount-ring')];
@@ -188,7 +195,7 @@ function rulesDemo(){
         void g.getBBox;g.classList.add('flip-anim');
         const ring=rings[cells.indexOf(g)];if(ring)ring.classList.add('on');
         rulesTimers.push(setTimeout(()=>{g.querySelector('.rscore-flip-img')
-          .setAttribute('href','/img/tile-'+cell.dataset.owner+'.webp?v=20270102v182-uat');},325));
+          .setAttribute('href','/img/tile-'+cell.dataset.owner+'.webp?v=20270102v183-uat');},325));
       });
       if(scap)scap.textContent=t('rScoreFlipCap',{name:cell.dataset.owner==='blue'?'Blu':'Rex',
         val:cell.dataset.val,flip:cell.dataset.flip,gain:cell.dataset.gain,
@@ -211,7 +218,7 @@ function rulesDemo(){
     if(stage){stage.textContent=t('rStageFlip');stage.setAttribute('fill','#7eeeff');}
     flips.forEach((g,i)=>rulesTimers.push(setTimeout(()=>{
       void g.getBBox;g.classList.add('flip-anim');
-      setTimeout(()=>{g.querySelector('.rflip-img').setAttribute('href','/img/tile-blue.webp?v=20270102v182-uat');
+      setTimeout(()=>{g.querySelector('.rflip-img').setAttribute('href','/img/tile-blue.webp?v=20270102v183-uat');
         if(fb[i])fb[i].setAttribute('opacity','1');},325);
     },i*220)));
   },1900));
@@ -432,7 +439,7 @@ function renderAuth(){
   loadOffers(); loadShop();
   updateFriendsUi();
   updateGuestReminders();
-  if(u.name&&u.name!=='玩家'&&!$('name').value)$('name').value=u.name;
+  if(u.name&&u.name!=='玩家'&&!u.superTest&&!isManx2Name(u.name)&&!$('name').value)$('name').value=u.name;
 }
 
 const offerLabel=type=>t({token_grant:'offerToken',energy_grant:'offerEnergy',discount_coupon:'offerDiscount',free_reveal:'offerReveal',special_unlock:'offerSpecial'}[type]||'offerToken');
@@ -567,7 +574,7 @@ $('homeGuestBtn').onclick=()=>{
 };
 $('homeNewAccountBtn').onclick=()=>showView('profile');
 $('name').addEventListener('change',async()=>{
-  const name=$('name').value.trim(); localStorage.setItem('hexName',name);
+  const name=$('name').value.trim(); rememberName(name);
   if(!currentUser){$('playerName').textContent=name||t('player');return;}
   try{const d=await api('/api/auth/name',{name});currentUser=d.user;renderAuth();
     $('authMsg').textContent=t('nameSaved');}catch(e){$('authMsg').textContent=t('serverFail');}
@@ -576,7 +583,11 @@ $('logoutBtn').onclick=async()=>{
   if(guestHasProgress(currentUser)&&
      !await hexConfirm(t('logoutConfirm'),{danger:true}))return;
   suppressLeavePrompt=true;
-  await api('/api/auth/logout',{}); currentUser=null; renderAuth();
+  await api('/api/auth/logout',{}); currentUser=null;
+  if(isManx2Name($('name').value)){$('name').value='';localStorage.removeItem('hexName');
+    try{const op=JSON.parse(localStorage.getItem('hexOfflineProfile')||'null');
+      if(op&&isManx2Name(op.name))localStorage.removeItem('hexOfflineProfile');}catch(e){}}
+  renderAuth();
   $('authMsg').textContent=t('loggedOut');
 };
 $('googleBtn').href='/auth/google?device='+encodeURIComponent(deviceId);
@@ -689,7 +700,7 @@ $('createBtn').onclick=async()=>{
   if(roomPassword&&(roomPassword.length<4||roomPassword.length>20)){
     $('lobbyMsg').textContent=t('errRoomPasswordInvalid');
     if(window.hexOpenPwDialog)window.hexOpenPwDialog(); return; }
-  try{ localStorage.setItem('hexName',$('name').value);
+  try{ rememberName($('name').value);
     if(window.HexOffline&&HexOffline.isOffline()){ if(mode==='room')throw new Error('no_network'); enterGame(HexOffline.start(mode)); return; }
     const d=await api('/api/rooms',{name:$('name').value,deviceId,mode,roomPassword,
       sizeKey:$('size').value,specialMode:$('special').value,dealOrder:$('dealOrder')?.value||'random',aiDifficulty:$('aiDifficulty')?.value||'medium'});
@@ -711,7 +722,7 @@ $('joinBtn').onclick=async()=>{
     const m=t('joinFail',{msg:t('joinPlaceholder')}); $('lobbyMsg').textContent=m; if($('joinMsg'))$('joinMsg').textContent=m;
     ($('fCode')||$('joinCode')).focus(); return; }
   if($('joinBtn').disabled)return; $('joinBtn').disabled=true;
-  try{ localStorage.setItem('hexName',$('name').value);
+  try{ rememberName($('name').value);
     const d=await api(`/api/rooms/${code}/join`,{name:$('name').value,deviceId,
       roomPassword:$('joinRoomPassword')?.value.trim()||''});
     $('joinDialog')?.close(); enterGame(d);
@@ -953,7 +964,7 @@ function render(){
     const tileKey=c.owner==='blue'||c.owner==='red'?c.owner
       :c.owner==='neutral'?'bombed-'+(c.prevOwner||'blue'):'empty';
     const tw=Math.sqrt(3)*size*0.98, th=size*2*0.98;
-    const tile=c.owner==='special'?'':`<image class="tile-img" href="/img/${TILE_IMG[tileKey]}.webp?v=20270102v182-uat" x="${(x-tw/2).toFixed(1)}" y="${(y-th/2).toFixed(1)}" width="${tw.toFixed(1)}" height="${th.toFixed(1)}" preserveAspectRatio="none"></image>`;
+    const tile=c.owner==='special'?'':`<image class="tile-img" href="/img/${TILE_IMG[tileKey]}.webp?v=20270102v183-uat" x="${(x-tw/2).toFixed(1)}" y="${(y-th/2).toFixed(1)}" width="${tw.toFixed(1)}" height="${th.toFixed(1)}" preserveAspectRatio="none"></image>`;
     const icon=c.owner==='special'
       ?ICONS.svg(c.copiedSpecial||c.special,{x:(x-tw/2).toFixed(1),y:(y-th/2).toFixed(1),
         width:tw.toFixed(1),height:th.toFixed(1),className:'board-special-icon',faction:c.specialOwner}):'';
