@@ -409,9 +409,9 @@ function mark(){
         `<clipPath id="lvlClip${bi}-${i}"><polygon points="${pts}"></polygon></clipPath>`+
         `<mask id="lvlMask${bi}-${i}" maskUnits="userSpaceOnUse" x="38" y="30" width="234" height="252">`+
         `<path class="level-progress-mask-seg" data-start="${start}" d="${d}"></path></mask>`).join('')+'</defs>'+
-        '<image class="level-frame-silver" href="/img/level-frame-silver.webp?v=20270102v184-uat" x="38" y="30" width="234" height="252"></image>'+
+        '<image class="level-frame-silver" href="/img/level-frame-silver.webp?v=20270102v186-uat" x="38" y="30" width="234" height="252"></image>'+
         levelSegs.map((_,i)=>
-        `<image class="level-frame-gold" href="/img/level-frame-gold.webp?v=20270102v184-uat" x="38" y="30" width="234" height="252" clip-path="url(#lvlClip${bi}-${i})" mask="url(#lvlMask${bi}-${i})"></image>`).join('')+'</svg>';
+        `<image class="level-frame-gold" href="/img/level-frame-gold.webp?v=20270102v186-uat" x="38" y="30" width="234" height="252" clip-path="url(#lvlClip${bi}-${i})" mask="url(#lvlMask${bi}-${i})"></image>`).join('')+'</svg>';
       st.appendChild(badge);}
     const target=xpPct*levelHalfLen;
     badge.querySelectorAll('.level-progress-mask-seg').forEach(segEl=>{
@@ -432,7 +432,7 @@ function renderFriendRooms(){
   $('friendRooms').innerHTML=list.length?list.map(f=>{
     const wait=!!f.waitingRoom, code=wait?f.waitingRoom:f.spectateRoom;
     const priv=wait?f.waitingRoomPrivate:f.spectateRoomPrivate;
-    return `<div class="friend-room-row"><span class="friend-room-main"><span class="friend-room-name">${escHtml(f.name)}</span><span class="friend-room-sub">${flowText(wait?'friendWaitingRoom':'friendPlayingRoom')}${priv?' · '+flowText('privateTag'):''}</span></span><button type="button" class="friend-room-btn" data-act="friend-room" data-code="${escHtml(code)}" data-kind="${f.viewerIsPlayer?'rejoin':wait?'join':'spectate'}" data-private="${f.viewerIsPlayer?'':priv?'1':''}">${flowText(f.viewerIsPlayer?'rejoinRoom':wait?'enterRoom':'watchRoom')}</button></div>`;
+    return `<div class="friend-room-row"><span class="friend-room-main"><span class="friend-room-name">${escHtml(f.name)}</span><span class="friend-room-sub">${flowText(wait?'friendWaitingRoom':'friendPlayingRoom')}${priv?' · '+flowText('privateTag'):''}</span></span><button type="button" class="friend-room-btn" data-act="friend-room" data-code="${escHtml(code)}" data-kind="${f.viewerIsPlayer?'rejoin':wait?'join':'spectate'}" data-private="${f.viewerIsPlayer?'':priv?'1':''}">${f.viewerIsPlayer||wait?flowText(f.viewerIsPlayer?'rejoinRoom':'enterRoom'):'<img class="btn-eye-icon" src="/img/icon-spectate.png" alt="" aria-hidden="true"><span>'+escHtml(flowText('watchRoom'))+'</span>'}</button></div>`;
   }).join(''):`<p class="room-hint">${flowText('friendRoomsEmpty')}</p>`;
 }
 function toast(m){ $('fToast').textContent=m; $('fToast').hidden=false; setTimeout(()=>$('fToast').hidden=true,3500); }
@@ -542,7 +542,7 @@ function renderOnlineList(){
     const pending=wait&&onlineJoinPending.has(code);
     // Status decides the action: open room -> request to join, match in
     // progress -> spectate, merely online -> no button at all.
-    const btn=(wait||watch)?`<button type="button" class="online-act${watch&&!f.viewerIsPlayer?' watch':''}" data-online-act="${f.viewerIsPlayer?'rejoin':wait?'join':'spectate'}" data-code="${escHtml(code)}" data-private="${f.viewerIsPlayer?'':priv?'1':''}"${pending&&!f.viewerIsPlayer?' disabled':''}>${flowText(f.viewerIsPlayer?'rejoinRoom':pending?'onlineJoinSent':wait?'onlineJoin':'watchRoom')}</button>`:'';
+    const btn=(wait||watch)?`<button type="button" class="online-act${watch&&!f.viewerIsPlayer?' watch':''}" data-online-act="${f.viewerIsPlayer?'rejoin':wait?'join':'spectate'}" data-code="${escHtml(code)}" data-private="${f.viewerIsPlayer?'':priv?'1':''}"${pending&&!f.viewerIsPlayer?' disabled':''}>${f.viewerIsPlayer||pending||wait?flowText(f.viewerIsPlayer?'rejoinRoom':pending?'onlineJoinSent':'onlineJoin'):'<img class="btn-eye-icon" src="/img/icon-spectate.png" alt="" aria-hidden="true"><span>'+escHtml(flowText('watchRoom'))+'</span>'}</button>`:'';
     return `<div class="online-row"><span class="online-dot on" aria-hidden="true"></span><span class="online-main"><span class="online-name">${escHtml(f.name)}</span><span class="online-sub">Lv ${f.level??1} · ${flowText(wait?'onlineWaiting':watch?'onlinePlaying':'onlineNow')}${priv?' · '+flowText('privateTag'):''}</span></span>${btn}</div>`;
   }).join('')
     :`<p class="online-empty">${flowText('onlineEmpty')}</p>`;
