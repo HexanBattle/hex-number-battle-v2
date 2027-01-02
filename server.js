@@ -309,6 +309,10 @@ function playerDisplayName(player){
   const acct = player.accountId ? store.getAccount(player.accountId) : null;
   return accountDisplayName(acct, player.name);
 }
+function playerLevel(player){
+  const acct = player && player.accountId ? store.getAccount(player.accountId) : null;
+  return acct ? levelFromXp(acct.xp) : null;
+}
 function refreshEnergy(acct){
   const now = Date.now();
   while (acct.energy < ENERGY_CAP && acct.energyUpdatedAt + ENERGY_REGEN_MS <= now){
@@ -511,7 +515,7 @@ const roomCode = () => {
 // ---------------------------------------------------------------- account operations
 function createAccount({ name, email, deviceId } = {}){
   const a = normalizeAccount({ id:uid(), deviceId:deviceId || uid(),
-    name:(name || '玩家').slice(0,24), email:email || null,
+    name:[...(name || '玩家')].slice(0,12).join(''), email:email || null,
     createdAt:Date.now(), lastLoginAt:Date.now(), xp:0,
     energy:ENERGY_CAP, energyUpdatedAt:Date.now(), tokens:STARTER_TOKENS,
     wins:0, losses:0, draws:0, history:[], bindingRewardClaimed:false,
@@ -525,7 +529,7 @@ function getOrCreateGuestAccount(name, deviceId){
   // A deviceId alone must never impersonate a bound (real-login) account.
   if (a && !isGuestOnly(a)) a = null;
   if (!a) a = createAccount({ name, deviceId });
-  if (name) a.name = String(name).slice(0,24);
+  if (name) a.name = [...String(name)].slice(0,12).join('');
   store.save();
   return a;
 }
@@ -539,7 +543,64 @@ function applyUatSuperTest(acct,name){
   acct.levelRewardThrough=MAX_LEVEL;
   acct.energy=ENERGY_CAP; acct.energyUpdatedAt=Date.now();
   acct.pendingNotices=(acct.pendingNotices||[]).filter(n=>n.type!=='level_up');
+  seedUatFriendFixtures(acct);
   store.save(); return true;
+}
+
+// UAT ONLY: manx2 friend-list fixtures — 50 per section (online friends,
+// offline friends, requests in, requests out, recent opponents) so the
+// three-tab full page / "more" loading can be tested at scale. Reseeded
+// on every manx2 guest login, so counts return to exactly 50 each time.
+// Never port to formal/Online.
+function seedUatFriendFixtures(acct){
+  const now=Date.now();
+  const groups=[
+    ['online','在線好友',i=>({status:'online',lastPlayedAt:now-i*60000})],
+    ['offline','離線好友',i=>({status:'offline',lastPlayedAt:now-(i+1)*3600000})],
+    ['reqin','申請玩家',i=>({status:i%2?'offline':'online',lastPlayedAt:now-i*120000})],
+    ['reqout','已寄出玩家',i=>({status:i%3?'online':'offline',lastPlayedAt:now-i*180000})],
+    ['recent','最近對手',i=>({status:['online','offline','in_game','waiting'][i%4],
+      relation:['can_add','requested_out','requested_in','can_add'][i%4],
+      lastPlayedAt:now-i*300000})],
+  ];
+  const ids={};
+  for(const [key,label,meta] of groups){
+    ids[key]=[];
+    for(let i=0;i<50;i++){
+      const id='uat-friend-'+key+'-'+String(i+1).padStart(2,'0');
+      let a=store.getAccount(id);
+      if(!a){ a=createAccount({name:label+String(i+1).padStart(2,'0'),
+        email:id+'@uat.invalid'}); store.accounts.delete(a.id); a.id=id;
+        a.providers={email:{sub:id+'@uat.invalid',linkedAt:now}};
+        store.setAccount(id,a); }
+      const m=meta(i);
+      a.name=label+String(i+1).padStart(2,'0');
+      a.email=id+'@uat.invalid';
+      a.providers={email:{sub:id+'@uat.invalid',linkedAt:a.createdAt||now}};
+      a.xp=xpToReachLevel((i*7)%99+1);
+      a.uatFixture=true; a.uatFixtureStatus=m.status;
+      a.uatFixtureRelation=m.relation||null;
+      a.lastPlayedAt=m.lastPlayedAt; a.lastLoginAt=m.lastPlayedAt;
+      a.friends=[]; a.friendReqIn=[];
+      ids[key].push(id);
+    }
+  }
+  const friendIds=[...ids.online,...ids.offline];
+  acct.friends=[...(acct.friends||[]).filter(id=>!String(id).startsWith('uat-friend-')),...friendIds];
+  acct.friendReqIn=[...(acct.friendReqIn||[]).filter(id=>!String(id).startsWith('uat-friend-')),...ids.reqin];
+  for(const id of friendIds) store.getAccount(id).friends=[acct.id];
+  for(const id of ids.reqout) store.getAccount(id).friendReqIn=[acct.id];
+  acct.uatFixtureOnlineIds=[...ids.online,
+    ...ids.reqin.filter((_,i)=>i%2===0),
+    ...ids.reqout.filter((_,i)=>i%3!==0),
+    ...ids.recent.filter((_,i)=>i%4!==1)];
+  acct.history=[...(acct.history||[]).filter(h=>!h.uatFixture),
+    ...ids.recent.map((id,i)=>{const a=store.getAccount(id);return {
+      at:new Date(a.lastPlayedAt).toISOString(),mode:'room',sizeKey:'medium',
+      boardSize:36,opponentType:'player',opponentId:id,opponentName:a.name,
+      color:'blue',result:['win','loss','draw'][i%3],
+      scoreFor:80+i,scoreAgainst:70+i,xpEarned:100,tokensEarned:0,uatFixture:true};})]
+    .sort((x,y)=>String(y.at).localeCompare(String(x.at))).slice(0,200);
 }
 // UAT ONLY: manx2 super-test double-tap on 可玩局數 refills to 5/5.
 function refillUatSuperEnergy(acct){
@@ -781,7 +842,7 @@ function resolveProviderLogin({ provider, sub, email, name, currentAccount }){
   if (bound && bound.sub !== sub) return { error:'provider_already_bound' };
   target.providers[provider] = { sub, email:email || null, linkedAt:Date.now() };
   if (email && !target.email) target.email = email;
-  if (name && (target.name === '玩家' || !target.name)) target.name = String(name).slice(0,24);
+  if (name && (target.name === '玩家' || !target.name)) target.name = [...String(name)].slice(0,12).join('');
   target.lastLoginAt = Date.now();
   // Guest -> first formal binding, adding a provider to an account that
   // has not claimed yet, and brand-new formal account creation all land
@@ -2048,8 +2109,9 @@ function activeRoomOf(accountId){
 function friendSummary(a,viewerId){
   const waitingRoom=waitingRoomOf(a.id);
   const spectateRoom=waitingRoom?null:activeRoomOf(a.id);
-  const online=isOnline(a.id);
+  const online=isOnline(a.id)||!!(a.uatFixture&&a.uatFixtureStatus&&a.uatFixtureStatus!=='offline');
   return { id:a.id, name:a.name, level:levelFromXp(a.xp), online,
+    lastPlayedAt:a.lastPlayedAt||a.lastLoginAt||0,
     waitingRoom, spectateRoom,
     waitingRoomPrivate:!!(waitingRoom&&roomHasPassword(store.getRoom(waitingRoom))),
     spectateRoomPrivate:!!(spectateRoom&&roomHasPassword(store.getRoom(spectateRoom))),
@@ -2057,27 +2119,52 @@ function friendSummary(a,viewerId){
       [store.getRoom(waitingRoom).players.blue,store.getRoom(waitingRoom).players.red].some(pl=>pl&&pl.accountId===viewerId))||
       (spectateRoom&&store.getRoom(spectateRoom)&&
       [store.getRoom(spectateRoom).players.blue,store.getRoom(spectateRoom).players.red].some(pl=>pl&&pl.accountId===viewerId)))),
-    status:waitingRoom?'waiting':spectateRoom?'in_game':online?'online':'offline' };
+    status:waitingRoom?'waiting':spectateRoom?'in_game':(a.uatFixture&&a.uatFixtureStatus)||(online?'online':'offline') };
 }
 function friendsPayload(me){
   sweepRooms();
   touchPresence(me);
+  if(me.superTest) for(const id of me.uatFixtureOnlineIds||[]) presence.set(id,Date.now());
   const out = joinOutcomes.get(me.id);
   if (out && Date.now()-out.at > 5*60*1000) joinOutcomes.delete(me.id);
   const friendList=(me.friends||[]).map(id=>store.getAccount(id))
-    .filter(a=>a && !isGuestOnly(a)).map(a=>friendSummary(a,me.id));
+    .filter(a=>a && !isGuestOnly(a)).map(a=>friendSummary(a,me.id))
+    .sort((x,y)=>(y.online-x.online)||((y.lastPlayedAt||0)-(x.lastPlayedAt||0)));
   return {
     friends:friendList,
     onlineCount:friendList.filter(f=>f.online).length,
     requestsIn:(me.friendReqIn||[]).map(id=>store.getAccount(id))
       .filter(a=>a && !isGuestOnly(a))
-      .map(a=>({ id:a.id, name:a.name, level:levelFromXp(a.xp) })),
+      .map(a=>({ id:a.id, name:a.name, level:levelFromXp(a.xp),
+        online:isOnline(a.id)||!!(a.uatFixture&&a.uatFixtureStatus&&a.uatFixtureStatus!=='offline'),
+        status:(a.uatFixture&&a.uatFixtureStatus)||(isOnline(a.id)?'online':'offline'),
+        lastPlayedAt:a.lastPlayedAt||a.lastLoginAt||0 })),
+    // Outgoing pending: derived from targets' friendReqIn (no migration).
+    requestsOut:[...store.accounts.values()]
+      .filter(a=>a.id!==me.id && !isGuestOnly(a) && (a.friendReqIn||[]).includes(me.id))
+      .map(a=>({ id:a.id, name:a.name, level:levelFromXp(a.xp),
+        online:isOnline(a.id)||!!(a.uatFixture&&a.uatFixtureStatus&&a.uatFixtureStatus!=='offline'),
+        status:(a.uatFixture&&a.uatFixtureStatus)||(isOnline(a.id)?'online':'offline'),
+        lastPlayedAt:a.lastPlayedAt||a.lastLoginAt||0 })),
+    recentOpponents:(()=>{const seen=new Set(),out=[];
+      for(const h of me.history||[]){
+        if(!h.opponentId||h.opponentId===me.id||seen.has(h.opponentId))continue;
+        seen.add(h.opponentId);
+        const a=store.getAccount(h.opponentId); if(!a||isGuestOnly(a))continue;
+        const s=friendSummary(a,me.id);
+        out.push({...s,at:h.at,result:h.result||null,
+          relation:(me.friends||[]).includes(a.id)?'friend'
+            :(me.friendReqIn||[]).includes(a.id)?'requested_in'
+            :(a.friendReqIn||[]).includes(me.id)?'requested_out'
+            :(a.uatFixtureRelation||'can_add')});
+        if(out.length>=100)break;
+      } return out;})(),
     joinStatus: joinOutcomes.get(me.id) || null,
   };
 }
 function requireFormal(res, me){
   if (!me){ send(res,401,{error:'login_required'}); return false; }
-  if (isGuestOnly(me)){ send(res,403,{error:'guest_must_bind',
+  if (isGuestOnly(me) && !me.superTest){ send(res,403,{error:'guest_must_bind',
     message:'好友功能要登入正式帳戶先用到。'}); return false; }
   return true;
 }
@@ -2186,14 +2273,14 @@ function publicState(room, viewerColor){
     : g.hands[color].map(()=>({ hidden:true }));
   return {
     code:room.code, mode:room.mode, status:room.status, privateRoom:roomHasPassword(room),
-    players:{ blue:room.players.blue?{name:playerDisplayName(room.players.blue),present:!effectiveLeftAt(room.players.blue),leftAt:effectiveLeftAt(room.players.blue)}:null,
-              red:room.players.red?{name:playerDisplayName(room.players.red),present:!effectiveLeftAt(room.players.red),leftAt:effectiveLeftAt(room.players.red)}:null },
+    players:{ blue:room.players.blue?{name:playerDisplayName(room.players.blue),level:playerLevel(room.players.blue),present:!effectiveLeftAt(room.players.blue),leftAt:effectiveLeftAt(room.players.blue)}:null,
+              red:room.players.red?{name:playerDisplayName(room.players.red),level:playerLevel(room.players.red),present:!effectiveLeftAt(room.players.red),leftAt:effectiveLeftAt(room.players.red)}:null },
     abandonment:abandonmentState(room,viewerColor),
     idle:idleState(room),
     you:viewerColor, spectator,
     spectators:(room.spectators||[]).map(sp=>({name:sp.name})),
     firstPlayer:g.firstPlayer, turn:g.turn, moveNo:g.moveNo, gameId:g.gameId||null,
-    size:g.size, sizeKey:g.sizeKey, specialMode:g.specialMode, dealOrder:g.dealOrder||'random', level:g.level,
+    size:g.size, sizeKey:g.sizeKey, specialMode:g.specialMode, dealOrder:g.dealOrder||'random', level:g.level, aiDifficulty:g.aiDifficulty||'medium',
     cells:g.cells, scores:scores(g), winner:g.winner, gameStatus:g.status,
     hands:{ blue:handFor('blue'), red:handFor('red') },
     deckCounts:{ blue:g.decks.blue.length, red:g.decks.red.length },
@@ -2266,10 +2353,12 @@ function awardIfFinished(room){
       at:new Date().toISOString(), mode:room.mode, sizeKey:g.sizeKey, boardSize:g.size,
       opponentType: room.mode==='ai' ? 'ai' : room.mode==='local' ? 'local' : 'player',
       opponentName: room.players[oppColor] ? playerDisplayName(room.players[oppColor]) : '對手',
+      opponentId: room.players[oppColor] ? (room.players[oppColor].accountId||null) : null,
       color, result: won?'win':draw?'draw':'loss',
       scoreFor:s[color], scoreAgainst:s[oppColor],
       xpEarned, xpBreakdown:xpInfo, tokensEarned, levelAfter, levelUpCoins });
     acct.history = acct.history.slice(0,200);
+    acct.lastPlayedAt = Date.now();
   }
   store.save();
 }
@@ -2920,7 +3009,7 @@ const server = http.createServer(async (req,res)=>{
       if (!sameOriginOk(req)) return send(res,403,{error:'bad_origin'});
       if (!me) return send(res,401,{error:'login_required'});
       const b=await readBody(req);
-      const name=String(b.name||'').trim().slice(0,24);
+      const name=[...String(b.name||'').trim()].slice(0,12).join('');
       if (name) me.name=name;
       store.save();
       return send(res,200,{ok:true,user:publicAccount(me,true)});
@@ -3144,6 +3233,18 @@ const server = http.createServer(async (req,res)=>{
       store.save();
       return send(res,200,{ok:true,...friendsPayload(me)});
     }
+    if (p==='/api/friends/cancel' && req.method==='POST'){
+      if (!sameOriginOk(req)) return send(res,403,{error:'bad_origin'});
+      if (!requireFormal(res,me)) return;
+      const b=await readBody(req);
+      const target=store.getAccount(String(b.toId||''));
+      if (!target || !(target.friendReqIn||[]).includes(me.id))
+        return send(res,404,{error:'request_not_found'});
+      normalizeAccount(target);
+      target.friendReqIn=target.friendReqIn.filter(id=>id!==me.id);
+      store.save();
+      return send(res,200,{ok:true,...friendsPayload(me)});
+    }
     if (p==='/api/friends/remove' && req.method==='POST'){
       if (!sameOriginOk(req)) return send(res,403,{error:'bad_origin'});
       if (!requireFormal(res,me)) return;
@@ -3214,7 +3315,7 @@ const server = http.createServer(async (req,res)=>{
     // ---- rooms ----
     const playerAccount = b => {
       const acct = me || getOrCreateGuestAccount(b.name, b.deviceId);
-      if (b.name) acct.name=String(b.name).slice(0,24);
+      if (b.name) acct.name=[...String(b.name)].slice(0,12).join('');
       // Starting a game as a guest must still leave a persistent session
       // cookie, so closing/reopening the page keeps the same guest account
       // (and its XP/history) instead of relying only on localStorage.
