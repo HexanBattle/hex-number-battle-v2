@@ -185,7 +185,7 @@ body{padding-bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 10px)}
 
 /* Reference score frame (2026-12-28): cleaned designer frame asset,
    dynamic name/score overlaid; no 攻/守 badges. */
-.scores{position:relative;display:block;aspect-ratio:1179/312;background:url(/img/score-frame.webp?v=20270102v176-uat) center/100% 100% no-repeat;margin:4px -4px 40px}
+.scores{position:relative;display:block;aspect-ratio:1179/312;background:url(/img/score-frame.webp?v=20270102v179-uat) center/100% 100% no-repeat;margin:4px -4px 40px}
 /* Symmetric score boxes around the VS centre (frame 1179 wide, centre
    589.5): blue box 250-510, red box 669-929, both 260 wide, centres
    380/799 = centre -/+209.5. Name + score centred in each box, same
@@ -261,7 +261,8 @@ body{padding-bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 10px)}
   background:url(/img/tile-blue.webp?v=20261228v34) center/100% 100% no-repeat;
   color:#fff;font-size:27px;font-weight:900;
   -webkit-text-stroke:1px rgba(2,8,20,.9);text-shadow:0 1px 2px rgba(2,8,20,.75)}
-.hand .card.number-card.redturn{background-image:url(/img/tile-red.webp?v=20261228v34)}
+/* full shorthand: line182 background:#3a0d18 (higher specificity) otherwise keeps size auto/pos 0 0, cropping tile-red to flat dark centre */
+.hand .card.number-card.redturn{background:url(/img/tile-red.webp?v=20261228v34) center/100% 100% no-repeat}
 .hand .card.special-card{clip-path:none;padding:0}
 .hand .card .special-icon{width:68px;height:78px}
 .collection-grid .special-icon{width:60px;height:69px}
@@ -298,7 +299,7 @@ body{padding-bottom:calc(var(--navh) + env(safe-area-inset-bottom) + 10px)}
 .rules .rflip-badge,.rkeep-badge{transition:opacity .3s}
 .rules .rkeep-tile.keep-pulse{animation:rkp .45s ease-in-out}
 @keyframes rkp{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
-.rules .rscore{position:relative;width:100%;aspect-ratio:1179/312;background:url(/img/score-frame.webp?v=20270102v176-uat) center/100% 100% no-repeat;margin-bottom:4px}
+.rules .rscore{position:relative;width:100%;aspect-ratio:1179/312;background:url(/img/score-frame.webp?v=20270102v179-uat) center/100% 100% no-repeat;margin-bottom:4px}
 .rules .rscore-side{position:absolute;top:19%;width:22.05%;height:62%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:1px;min-width:0;overflow:visible;text-align:center}
 .rules .blue-side{left:21.2%}.rules .red-side{left:56.75%}
 .rules .rscore-name{width:100%;text-align:center;font-weight:700;font-size:clamp(8px,2.8cqi,11px);line-height:1.3;color:#e8f6ff;white-space:nowrap;overflow:visible;max-width:none}
@@ -1462,3 +1463,17 @@ html.kb-open .bottomnav{visibility:hidden}
 .friends-page .friend-row{flex-wrap:wrap}
 .friends-page .friend-main{flex:1 1 120px;min-width:120px}
 body.friends-open{overflow:hidden}
+
+/* v177 offline PWA */
+.offline-disabled{filter:grayscale(1);opacity:.45!important;cursor:not-allowed!important}
+.offline-room-hot{filter:grayscale(1);background:rgba(71,85,105,.58)!important;backdrop-filter:grayscale(1);cursor:not-allowed}
+.offline-room-label{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);z-index:5;padding:.18em .55em;border:2px solid #cbd5e1;border-radius:999px;background:rgba(15,23,42,.88);color:#f8fafc;font-size:42px;font-weight:900;line-height:1.15;white-space:nowrap;pointer-events:none}
+
+/* v178-uat profile friends box: three tabs by default, preview 3 */
+.friends-tabs-profile{max-width:none;margin:10px 0 4px}
+.friends-tabs-profile button{min-height:44px;font-size:15px;padding:0 4px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#friendsBox .friend-row{flex-wrap:wrap}
+#friendsBox .friend-main{flex:1 1 110px;min-width:110px}
+#friendAddRow{margin-top:10px}
+#friendsBox .friend-sub,.friends-page .friend-sub{display:block;white-space:nowrap;margin-top:2px}

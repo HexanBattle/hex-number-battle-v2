@@ -153,7 +153,7 @@ function rulesDemo(){
   atk.classList.remove('hex-drop-in');pulse.classList.remove('pulse-ring');
   atk.setAttribute('opacity','0');pulse.setAttribute('opacity','0');
   flips.forEach(g=>{g.classList.remove('flip-anim');
-    g.querySelector('.rflip-img').setAttribute('href','/img/tile-red.webp?v=20270102v176-uat');});
+    g.querySelector('.rflip-img').setAttribute('href','/img/tile-red.webp?v=20270102v179-uat');});
   keeps.forEach(g=>g.classList.remove('keep-pulse'));
   fb.concat(kb).forEach(g=>g.setAttribute('opacity','0'));
   if(stage){stage.textContent=t('rStagePlace');stage.setAttribute('fill','#bae6fd');}
@@ -161,7 +161,7 @@ function rulesDemo(){
   const cells=[...document.querySelectorAll('.rscore-cell')];
   const scoreFlips=[...document.querySelectorAll('.rscore-flip')];
   scoreFlips.forEach(g=>{g.classList.remove('flip-anim');
-    g.querySelector('.rscore-flip-img').setAttribute('href','/img/tile-'+g.dataset.start+'.webp?v=20270102v176-uat');});
+    g.querySelector('.rscore-flip-img').setAttribute('href','/img/tile-'+g.dataset.start+'.webp?v=20270102v179-uat');});
   const moves=[...document.querySelectorAll('.rmove-cell')].sort((a,b)=>a.dataset.move-b.dataset.move);
   const empties=[...document.querySelectorAll('.rscore-empty')];
   const rings=[...document.querySelectorAll('.rcount-ring')];
@@ -188,7 +188,7 @@ function rulesDemo(){
         void g.getBBox;g.classList.add('flip-anim');
         const ring=rings[cells.indexOf(g)];if(ring)ring.classList.add('on');
         rulesTimers.push(setTimeout(()=>{g.querySelector('.rscore-flip-img')
-          .setAttribute('href','/img/tile-'+cell.dataset.owner+'.webp?v=20270102v176-uat');},325));
+          .setAttribute('href','/img/tile-'+cell.dataset.owner+'.webp?v=20270102v179-uat');},325));
       });
       if(scap)scap.textContent=t('rScoreFlipCap',{name:cell.dataset.owner==='blue'?'Blu':'Rex',
         val:cell.dataset.val,flip:cell.dataset.flip,gain:cell.dataset.gain,
@@ -211,7 +211,7 @@ function rulesDemo(){
     if(stage){stage.textContent=t('rStageFlip');stage.setAttribute('fill','#7eeeff');}
     flips.forEach((g,i)=>rulesTimers.push(setTimeout(()=>{
       void g.getBBox;g.classList.add('flip-anim');
-      setTimeout(()=>{g.querySelector('.rflip-img').setAttribute('href','/img/tile-blue.webp?v=20270102v176-uat');
+      setTimeout(()=>{g.querySelector('.rflip-img').setAttribute('href','/img/tile-blue.webp?v=20270102v179-uat');
         if(fb[i])fb[i].setAttribute('opacity','1');},325);
     },i*220)));
   },1900));
@@ -654,6 +654,7 @@ function enterGame(d){
   if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
   window.scrollTo(0,0);
   render(); clearInterval(poll);
+  if(d.offline)return;
   poll=setInterval(async()=>{ try{
     const token=currentToken();
     const r=await api(`/api/rooms/${session.code}?token=${token}`);
@@ -689,6 +690,7 @@ $('createBtn').onclick=async()=>{
     $('lobbyMsg').textContent=t('errRoomPasswordInvalid');
     if(window.hexOpenPwDialog)window.hexOpenPwDialog(); return; }
   try{ localStorage.setItem('hexName',$('name').value);
+    if(window.HexOffline&&HexOffline.isOffline()){ if(mode==='room')throw new Error('no_network'); enterGame(HexOffline.start(mode)); return; }
     const d=await api('/api/rooms',{name:$('name').value,deviceId,mode,roomPassword,
       sizeKey:$('size').value,specialMode:$('special').value,dealOrder:$('dealOrder')?.value||'random',aiDifficulty:$('aiDifficulty')?.value||'medium'});
     enterGame(d);
@@ -758,7 +760,7 @@ $('rematchBtn').onclick=async()=>{
   if(isSpectator()||$('rematchBtn').disabled)return;
   gameMenuOpen=false; $('rematchBtn').disabled=true;
   try{
-    const d=await api(`/api/rooms/${session.code}/rematch`,{token:session.token});
+    const d=session.offline?HexOffline.rematch():await api(`/api/rooms/${session.code}/rematch`,{token:session.token});
     state=d.state;selected=null;render();refreshWallet();
   }catch(e){
     if(e.message==='out_of_energy'){
@@ -884,9 +886,9 @@ function render(){
   revealBtn.title=t(revealAccept?'revealAccept':'reveal');
   if(state.gameStatus==='finished'&&!spec&&!tutorial){
     const key=state.code+':'+(state.gameId||'')+':'+state.moveNo;
-    if(profileRefreshedFor!==key){ profileRefreshedFor=key; refreshWallet(); }
+    if(profileRefreshedFor!==key){ profileRefreshedFor=key; if(!(window.HexOffline&&HexOffline.isOffline()))refreshWallet(); }
   }
-  if(state.gameStatus==='finished'&&!tutorial)checkNewVersion();
+  if(state.gameStatus==='finished'&&!tutorial&&!(window.HexOffline&&HexOffline.isOffline()))checkNewVersion();
   // SFX: opponent/AI move heard via moveNo change (own move already sounded
   // in place()); first sight of a game only sets the baseline, no sound.
   if(!tutorial&&state.code){
@@ -951,7 +953,7 @@ function render(){
     const tileKey=c.owner==='blue'||c.owner==='red'?c.owner
       :c.owner==='neutral'?'bombed-'+(c.prevOwner||'blue'):'empty';
     const tw=Math.sqrt(3)*size*0.98, th=size*2*0.98;
-    const tile=c.owner==='special'?'':`<image class="tile-img" href="/img/${TILE_IMG[tileKey]}.webp?v=20270102v176-uat" x="${(x-tw/2).toFixed(1)}" y="${(y-th/2).toFixed(1)}" width="${tw.toFixed(1)}" height="${th.toFixed(1)}" preserveAspectRatio="none"></image>`;
+    const tile=c.owner==='special'?'':`<image class="tile-img" href="/img/${TILE_IMG[tileKey]}.webp?v=20270102v179-uat" x="${(x-tw/2).toFixed(1)}" y="${(y-th/2).toFixed(1)}" width="${tw.toFixed(1)}" height="${th.toFixed(1)}" preserveAspectRatio="none"></image>`;
     const icon=c.owner==='special'
       ?ICONS.svg(c.copiedSpecial||c.special,{x:(x-tw/2).toFixed(1),y:(y-th/2).toFixed(1),
         width:tw.toFixed(1),height:th.toFixed(1),className:'board-special-icon',faction:c.specialOwner}):'';
@@ -1252,7 +1254,7 @@ async function place(q,r){
   const mine=myColor();
   const card=(state.hands[mine]||[]).find(c=>c.id===selected);
   try{
-    const d=await api(`/api/rooms/${session.code}/move`,
+    const d=session.offline?HexOffline.move(selected,q,r):await api(`/api/rooms/${session.code}/move`,
       {token:currentToken(),cardId:selected,q,r});
     const beforeOwners={};(state?state.cells:[]).forEach(c=>beforeOwners[c.q+','+c.r]=c.owner);
     state=d.state;selected=null;sfxOwnMove=true;
@@ -1297,6 +1299,7 @@ async function loadFriends(force){
 }
 setInterval(()=>loadFriends(true),10000);
 let friendsTab='friends';
+let profileFriendsTab='friends';
 const friendsShown={online:5,offline:5,reqIn:5,reqOut:5,recent:5};
 let friendsSearch='';
 function friendsMsgEl(){return $('friendsPage').classList.contains('hidden')?$('friendsMsg'):$('friendsPageMsg');}
@@ -1331,18 +1334,51 @@ function renderFriends(){
   onlineEl.classList.toggle('hidden',!logged);
   if(logged)onlineEl.textContent=t('friendsOnline',
     {n:friendsData.onlineCount??list.filter(f=>f.online).length});
-  // Profile preview: first 3 (online first, then most recently played);
-  // "more" opens the full three-tab friends page.
+  // Profile friends box: three tabs by default (friends / requests /
+  // add), each previewing 3 rows; "more" opens the full page on that tab.
+  const tabLabels={friends:t('friendsTitle').replace(/^👥\s*/,''),
+    requests:t('friendsTabRequests')+(reqs.length?` (${reqs.length})`:''),
+    add:t('friendAdd')};
+  document.querySelectorAll('[data-profile-friends-tab]').forEach(b=>{
+    b.textContent=tabLabels[b.dataset.profileFriendsTab];
+    b.classList.toggle('on',b.dataset.profileFriendsTab===profileFriendsTab);
+    b.setAttribute('aria-selected',b.dataset.profileFriendsTab===profileFriendsTab?'true':'false');
+  });
+  const addRow=$('friendAddRow');
+  if(addRow)addRow.classList.toggle('hidden',profileFriendsTab!=='add');
   const preview=$('friendsPreview');
-  if(preview)preview.innerHTML=list.length
-    ?list.slice(0,3).map(f=>friendRowHtml(f,'')).join('')
-    :'<p class="authnote">'+t('friendsEmpty')+'</p>';
+  let previewTotal=0;
+  if(preview){
+    if(profileFriendsTab==='requests'){
+      previewTotal=reqs.length+outReqs.length;
+      const rows=[
+        ...reqs.map(r=>friendRowHtml(r,
+          `<button class="friend-btn primary" type="button" data-friend-accept="${esc(r.id)}">${t('friendAccept')}</button>
+           <button class="friend-btn danger" type="button" data-friend-decline="${esc(r.id)}">${t('friendDecline')}</button>`)),
+        ...outReqs.map(r=>friendRowHtml(r,
+          `<button class="friend-btn danger" type="button" data-friend-cancel="${esc(r.id)}">${t('friendCancelRequest')}</button>`))];
+      preview.innerHTML=rows.length?rows.slice(0,3).join('')
+        :'<p class="authnote">'+t('friendsEmpty')+'</p>';
+    }else if(profileFriendsTab==='add'){
+      previewTotal=recent.length;
+      preview.innerHTML=recent.length?recent.slice(0,3).map(r=>{
+        const act=r.relation==='friend'?`<span class="friend-tag">${t('friendAlready')}</span>`
+          :r.relation==='requested_out'?`<span class="friend-tag">${t('friendPendingOut')}</span>`
+          :r.relation==='requested_in'?`<button class="friend-btn primary" type="button" data-friend-accept="${esc(r.id)}">${t('friendAccept')}</button>`
+          :`<button class="friend-btn primary" type="button" data-friend-add-id="${esc(r.id)}">${t('friendAdd')}</button>`;
+        return friendRowHtml(r,act);
+      }).join(''):'';
+    }else{
+      previewTotal=list.length;
+      preview.innerHTML=list.length
+        ?list.slice(0,3).map(f=>friendRowHtml(f,'')).join('')
+        :'<p class="authnote">'+t('friendsEmpty')+'</p>';
+    }
+  }
   const moreBtn=$('friendsMoreBtn');
   if(moreBtn){
-    const total=list.length+reqs.length+outReqs.length+recent.length;
-    moreBtn.classList.toggle('hidden',!logged||total<=3);
-    moreBtn.textContent=t('friendsViewAll',{n:list.length})
-      +(reqs.length?` · ${t('friendsTabRequests')} ${reqs.length}`:'');
+    moreBtn.classList.toggle('hidden',!logged||previewTotal<=3);
+    moreBtn.textContent=`${t('showMore')}（3/${previewTotal}）`;
   }
   renderFriendsPage(list,reqs,outReqs,recent);
 }
@@ -1407,7 +1443,7 @@ function renderFriendsPage(list,reqs,outReqs,recent){
   };
 }
 function openFriendsPage(tab){
-  if(tab)friendsTab=tab;
+  if(tab){friendsTab=tab;profileFriendsTab=tab;}
   $('friendsPage').classList.remove('hidden');
   document.body.classList.add('friends-open');
   renderFriends(); loadFriends(true);
@@ -1483,9 +1519,10 @@ $('friendAddBtn').onclick=async()=>{
   }catch(e){$('friendsMsg').textContent=friendlyError(e.message);}
   finally{$('friendAddBtn').disabled=false;}
 };
-$('friendsMoreBtn').onclick=()=>openFriendsPage('friends');
+$('friendsMoreBtn').onclick=()=>openFriendsPage(profileFriendsTab);
+document.querySelectorAll('[data-profile-friends-tab]').forEach(b=>b.onclick=()=>{profileFriendsTab=b.dataset.profileFriendsTab;renderFriends();});
 $('friendsBackBtn').onclick=closeFriendsPage;
-document.querySelectorAll('[data-friends-tab]').forEach(b=>b.onclick=()=>{friendsTab=b.dataset.friendsTab;renderFriends();});
+document.querySelectorAll('[data-friends-tab]').forEach(b=>b.onclick=()=>{friendsTab=b.dataset.friendsTab;profileFriendsTab=friendsTab;renderFriends();});
 async function friendsClick(e){
   const more=e.target.closest('[data-friends-more]');
   if(more){friendsShown[more.dataset.friendsMore]=(friendsShown[more.dataset.friendsMore]||5)+10;renderFriends();return;}
