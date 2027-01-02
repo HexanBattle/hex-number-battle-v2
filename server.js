@@ -3258,30 +3258,53 @@ const server = http.createServer(async (req,res)=>{
       if (!requireFormal(res,me)) return;
       const b=await readBody(req);
       const from=store.getAccount(String(b.fromId||''));
-      normalizeAccount(me);
-      if (!from || !me.friendReqIn.includes(from.id))
-        return send(res,404,{error:'request_not_found'});
+      if (!from) return send(res,404,{error:'player_not_found'});
+      normalizeAccount(me); normalizeAccount(from);
+      // Race: the other side already accepted (stale tab / double tap), or
+      // the sender cancelled while this popup/list was open. Both are a
+      // normal outcome, not an error: reply with the fresh payload + flag.
+      if (me.friends.includes(from.id) || from.friends.includes(me.id)){
+        if (!me.friends.includes(from.id)) me.friends.push(from.id);
+        if (!from.friends.includes(me.id)) from.friends.push(me.id);
+        me.friendReqIn=me.friendReqIn.filter(id=>id!==from.id);
+        from.friendReqIn=from.friendReqIn.filter(id=>id!==me.id);
+        store.save();
+        return send(res,200,{ok:true,alreadyFriends:true,race:'accepted',...friendsPayload(me)});
+      }
+      if (!me.friendReqIn.includes(from.id))
+        return send(res,200,{ok:true,alreadyHandled:true,race:'gone',...friendsPayload(me)});
       me.friendReqIn=me.friendReqIn.filter(id=>id!==from.id);
       if (b.accept && !isGuestOnly(from)){
-        normalizeAccount(from);
         if (!me.friends.includes(from.id)) me.friends.push(from.id);
         if (!from.friends.includes(me.id)) from.friends.push(me.id);
         from.friendReqIn=from.friendReqIn.filter(id=>id!==me.id);
       }
       store.save();
-      return send(res,200,{ok:true,...friendsPayload(me)});
+      return send(res,200,{ok:true,accepted:!!b.accept,declined:!b.accept,...friendsPayload(me)});
     }
     if (p==='/api/friends/cancel' && req.method==='POST'){
       if (!sameOriginOk(req)) return send(res,403,{error:'bad_origin'});
       if (!requireFormal(res,me)) return;
       const b=await readBody(req);
       const target=store.getAccount(String(b.toId||''));
-      if (!target || !(target.friendReqIn||[]).includes(me.id))
-        return send(res,404,{error:'request_not_found'});
-      normalizeAccount(target);
+      if (!target) return send(res,404,{error:'player_not_found'});
+      normalizeAccount(me); normalizeAccount(target);
+      // Race: they accepted just before the cancel landed -> already
+      // friends, cancel must not undo it. Or the request is already gone
+      // (declined / cancelled in another tab / double tap) -> idempotent.
+      if (me.friends.includes(target.id) || target.friends.includes(me.id)){
+        if (!me.friends.includes(target.id)) me.friends.push(target.id);
+        if (!target.friends.includes(me.id)) target.friends.push(me.id);
+        me.friendReqIn=me.friendReqIn.filter(id=>id!==target.id);
+        target.friendReqIn=target.friendReqIn.filter(id=>id!==me.id);
+        store.save();
+        return send(res,200,{ok:true,alreadyFriends:true,race:'accepted',...friendsPayload(me)});
+      }
+      if (!target.friendReqIn.includes(me.id))
+        return send(res,200,{ok:true,alreadyHandled:true,race:'gone',...friendsPayload(me)});
       target.friendReqIn=target.friendReqIn.filter(id=>id!==me.id);
       store.save();
-      return send(res,200,{ok:true,...friendsPayload(me)});
+      return send(res,200,{ok:true,cancelled:true,...friendsPayload(me)});
     }
     if (p==='/api/friends/remove' && req.method==='POST'){
       if (!sameOriginOk(req)) return send(res,403,{error:'bad_origin'});
@@ -3414,7 +3437,7 @@ const server = http.createServer(async (req,res)=>{
       await store.flush();
       return roomSession(room,acct,b.deviceId,200);
     }
-    const m = p.match(/^\/api\/rooms\/([A-Z0-9]{6})(\/(join|move|rematch|reveal|join-request|join-decision|chat|spectate|spectate-leave|leave|forfeit|idle-continue))?$/);
+    const m = p.match(/^\/api\/rooms\/([A-Z0-9]{6})(\/(join|move|rematch|reveal|join-request-cancel|join-request|join-decision|chat|spectate|spectate-leave|leave|forfeit|idle-continue))?$/);
     if (m){
       let room=store.getRoom(m[1]);
       // A player arriving now still counts as returning only if the
@@ -3504,7 +3527,7 @@ const server = http.createServer(async (req,res)=>{
         room.status='playing';
         for (const other of room.joinRequests||[])
           if (other.accountId!==acct.id)
-            joinOutcomes.set(other.accountId,{status:'declined',code:room.code,
+            joinOutcomes.set(other.accountId,{status:'declined',code:room.code,canSpectate:true,privateRoom:roomHasPassword(room),
               hostName:playerDisplayName(room.players.blue),at:Date.now()});
         room.joinRequests=[];
         recordPaidRoom(acct,room);
@@ -3514,6 +3537,14 @@ const server = http.createServer(async (req,res)=>{
       }
       if (action==='join-request'){
         if (!requireFormal(res,me)) return;
+        if (room.mode==='room'&&room.status==='playing'&&room.players.blue&&room.players.red){
+          const playerIds=[room.players.blue.accountId,room.players.red.accountId];
+          normalizeAccount(me);
+          if (!playerIds.includes(me.id)&&playerIds.some(id=>id&&me.friends.includes(id)))
+            return send(res,409,{error:'room_started',canSpectate:true,code:room.code,
+              privateRoom:roomHasPassword(room)});
+          return send(res,409,{error:'room_not_waiting'});
+        }
         if (room.mode!=='room'||room.status!=='waiting'||room.players.red)
           return send(res,409,{error:'room_not_waiting'});
         const hostId=room.players.blue&&room.players.blue.accountId;
@@ -3535,6 +3566,30 @@ const server = http.createServer(async (req,res)=>{
         touchPresence(me);
         store.setRoom(room.code,room); await store.flush();
         return send(res,200,{ok:true,pending:true});
+      }
+      if (action==='join-request-cancel'){
+        if (!requireFormal(res,me)) return;
+        // Applicant withdraws: remove only their pending entry. The room
+        // stays waiting with the red seat empty, so another friend can
+        // apply straight away. Idempotent; an already-approved seat is
+        // never cancelled by this endpoint (race with host approval).
+        if (room.players.red && room.players.red.accountId===me.id)
+          return send(res,200,{ok:true,alreadyApproved:true,roomWaiting:false,
+            joinStatus:joinOutcomes.get(me.id)||null});
+        room.joinRequests=room.joinRequests||[];
+        const before=room.joinRequests.length;
+        room.joinRequests=room.joinRequests.filter(r=>r.accountId!==me.id);
+        const cancelled=room.joinRequests.length<before;
+        const prev=joinOutcomes.get(me.id);
+        if (cancelled || (prev&&prev.status==='pending'&&prev.code===room.code))
+          joinOutcomes.set(me.id,{status:'cancelled',code:room.code,
+            hostName:playerDisplayName(room.players.blue),at:Date.now()});
+        touchPresence(me);
+        store.setRoom(room.code,room); await store.flush();
+        return send(res,200,{ok:true,cancelled,alreadyHandled:!cancelled,
+          roomWaiting:room.status==='waiting'&&!room.players.red,
+          pendingCount:room.joinRequests.length,
+          joinStatus:joinOutcomes.get(me.id)||null});
       }
       if (action==='spectate'){
         if (!requireFormal(res,me)) return;
@@ -3670,7 +3725,7 @@ const server = http.createServer(async (req,res)=>{
           firstPlayer:room.game.firstPlayer,unlockedSpecials:room.poolUnlocked,cells:room.game.cells});
         room.status='playing';
         for (const other of room.joinRequests)
-          joinOutcomes.set(other.accountId,{status:'declined',code:room.code,
+          joinOutcomes.set(other.accountId,{status:'declined',code:room.code,canSpectate:true,privateRoom:roomHasPassword(room),
             hostName:playerDisplayName(room.players.blue),at:Date.now()});
         room.joinRequests=[];
         recordPaidRoom(acct,room);
