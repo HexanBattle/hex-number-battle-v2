@@ -153,7 +153,7 @@ function rulesDemo(){
   atk.classList.remove('hex-drop-in');pulse.classList.remove('pulse-ring');
   atk.setAttribute('opacity','0');pulse.setAttribute('opacity','0');
   flips.forEach(g=>{g.classList.remove('flip-anim');
-    g.querySelector('.rflip-img').setAttribute('href','/img/tile-red.webp?v=20270102v179-uat');});
+    g.querySelector('.rflip-img').setAttribute('href','/img/tile-red.webp?v=20270102v180-uat');});
   keeps.forEach(g=>g.classList.remove('keep-pulse'));
   fb.concat(kb).forEach(g=>g.setAttribute('opacity','0'));
   if(stage){stage.textContent=t('rStagePlace');stage.setAttribute('fill','#bae6fd');}
@@ -161,7 +161,7 @@ function rulesDemo(){
   const cells=[...document.querySelectorAll('.rscore-cell')];
   const scoreFlips=[...document.querySelectorAll('.rscore-flip')];
   scoreFlips.forEach(g=>{g.classList.remove('flip-anim');
-    g.querySelector('.rscore-flip-img').setAttribute('href','/img/tile-'+g.dataset.start+'.webp?v=20270102v179-uat');});
+    g.querySelector('.rscore-flip-img').setAttribute('href','/img/tile-'+g.dataset.start+'.webp?v=20270102v180-uat');});
   const moves=[...document.querySelectorAll('.rmove-cell')].sort((a,b)=>a.dataset.move-b.dataset.move);
   const empties=[...document.querySelectorAll('.rscore-empty')];
   const rings=[...document.querySelectorAll('.rcount-ring')];
@@ -188,7 +188,7 @@ function rulesDemo(){
         void g.getBBox;g.classList.add('flip-anim');
         const ring=rings[cells.indexOf(g)];if(ring)ring.classList.add('on');
         rulesTimers.push(setTimeout(()=>{g.querySelector('.rscore-flip-img')
-          .setAttribute('href','/img/tile-'+cell.dataset.owner+'.webp?v=20270102v179-uat');},325));
+          .setAttribute('href','/img/tile-'+cell.dataset.owner+'.webp?v=20270102v180-uat');},325));
       });
       if(scap)scap.textContent=t('rScoreFlipCap',{name:cell.dataset.owner==='blue'?'Blu':'Rex',
         val:cell.dataset.val,flip:cell.dataset.flip,gain:cell.dataset.gain,
@@ -211,7 +211,7 @@ function rulesDemo(){
     if(stage){stage.textContent=t('rStageFlip');stage.setAttribute('fill','#7eeeff');}
     flips.forEach((g,i)=>rulesTimers.push(setTimeout(()=>{
       void g.getBBox;g.classList.add('flip-anim');
-      setTimeout(()=>{g.querySelector('.rflip-img').setAttribute('href','/img/tile-blue.webp?v=20270102v179-uat');
+      setTimeout(()=>{g.querySelector('.rflip-img').setAttribute('href','/img/tile-blue.webp?v=20270102v180-uat');
         if(fb[i])fb[i].setAttribute('opacity','1');},325);
     },i*220)));
   },1900));
@@ -953,7 +953,7 @@ function render(){
     const tileKey=c.owner==='blue'||c.owner==='red'?c.owner
       :c.owner==='neutral'?'bombed-'+(c.prevOwner||'blue'):'empty';
     const tw=Math.sqrt(3)*size*0.98, th=size*2*0.98;
-    const tile=c.owner==='special'?'':`<image class="tile-img" href="/img/${TILE_IMG[tileKey]}.webp?v=20270102v179-uat" x="${(x-tw/2).toFixed(1)}" y="${(y-th/2).toFixed(1)}" width="${tw.toFixed(1)}" height="${th.toFixed(1)}" preserveAspectRatio="none"></image>`;
+    const tile=c.owner==='special'?'':`<image class="tile-img" href="/img/${TILE_IMG[tileKey]}.webp?v=20270102v180-uat" x="${(x-tw/2).toFixed(1)}" y="${(y-th/2).toFixed(1)}" width="${tw.toFixed(1)}" height="${th.toFixed(1)}" preserveAspectRatio="none"></image>`;
     const icon=c.owner==='special'
       ?ICONS.svg(c.copiedSpecial||c.special,{x:(x-tw/2).toFixed(1),y:(y-th/2).toFixed(1),
         width:tw.toFixed(1),height:th.toFixed(1),className:'board-special-icon',faction:c.specialOwner}):'';
@@ -1325,6 +1325,19 @@ function friendsSectionHtml(key,title,rows){
     +(shown<rows.length?`<button class="friend-btn friends-loadmore" type="button" data-friends-more="${key}">${t('showMore')}（${shown}/${rows.length}）</button>`:'')
     +'</div>';
 }
+function friendsTabLabels(list,reqs,outReqs){
+  return {friends:t('friendsTitle').replace(/^👥\s*/,'')+(list.length?` (${list.length})`:''),
+    requests:t('friendsTabRequests')+((reqs.length+outReqs.length)?` (${reqs.length+outReqs.length})`:''),
+    add:t('friendAdd')};
+}
+function friendsMoreLabel(list,reqs,outReqs,recent){
+  if(profileFriendsTab==='requests')
+    return `${t('showMore')} · ${t('friendReqReceivedShort')}${reqs.length} · ${t('friendReqSentShort')}${outReqs.length}`;
+  if(profileFriendsTab==='add')
+    return `${t('showMore')} · ${t('friendsRecentShort')}${recent.length}`;
+  const online=list.filter(f=>f.online).length;
+  return `${t('showMore')} · ${t('friendOnline')}${online} · ${t('friendOffline')}${list.length-online}`;
+}
 function renderFriends(){
   const list=[...(friendsData.friends||[])].sort((a,b)=>(b.online-a.online)||((b.lastPlayedAt||0)-(a.lastPlayedAt||0)));
   const reqs=friendsData.requestsIn||[], outReqs=friendsData.requestsOut||[];
@@ -1336,9 +1349,7 @@ function renderFriends(){
     {n:friendsData.onlineCount??list.filter(f=>f.online).length});
   // Profile friends box: three tabs by default (friends / requests /
   // add), each previewing 3 rows; "more" opens the full page on that tab.
-  const tabLabels={friends:t('friendsTitle').replace(/^👥\s*/,''),
-    requests:t('friendsTabRequests')+(reqs.length?` (${reqs.length})`:''),
-    add:t('friendAdd')};
+  const tabLabels=friendsTabLabels(list,reqs,outReqs);
   document.querySelectorAll('[data-profile-friends-tab]').forEach(b=>{
     b.textContent=tabLabels[b.dataset.profileFriendsTab];
     b.classList.toggle('on',b.dataset.profileFriendsTab===profileFriendsTab);
@@ -1351,6 +1362,7 @@ function renderFriends(){
   if(preview){
     if(profileFriendsTab==='requests'){
       previewTotal=reqs.length+outReqs.length;
+      // Received first; sent requests fill remaining preview slots up to 3.
       const rows=[
         ...reqs.map(r=>friendRowHtml(r,
           `<button class="friend-btn primary" type="button" data-friend-accept="${esc(r.id)}">${t('friendAccept')}</button>
@@ -1378,7 +1390,7 @@ function renderFriends(){
   const moreBtn=$('friendsMoreBtn');
   if(moreBtn){
     moreBtn.classList.toggle('hidden',!logged||previewTotal<=3);
-    moreBtn.textContent=`${t('showMore')}（3/${previewTotal}）`;
+    moreBtn.textContent=friendsMoreLabel(list,reqs,outReqs,recent);
   }
   renderFriendsPage(list,reqs,outReqs,recent);
 }
@@ -1389,9 +1401,7 @@ function renderFriendsPage(list,reqs,outReqs,recent){
   $('friendsPageTitle').textContent=t('friendsTitle').replace(/^👥\s*/,'');
   $('friendsPageOnline').textContent=t('friendsOnline',
     {n:friendsData.onlineCount??list.filter(f=>f.online).length});
-  const tabLabels={friends:t('friendsTitle').replace(/^👥\s*/,''),
-    requests:t('friendsTabRequests')+(reqs.length?` (${reqs.length})`:''),
-    add:t('friendAdd')};
+  const tabLabels=friendsTabLabels(list,reqs,outReqs);
   document.querySelectorAll('[data-friends-tab]').forEach(b=>{
     b.textContent=tabLabels[b.dataset.friendsTab];
     b.classList.toggle('on',b.dataset.friendsTab===friendsTab);
