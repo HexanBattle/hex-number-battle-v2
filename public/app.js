@@ -153,7 +153,7 @@ function rulesDemo(){
   atk.classList.remove('hex-drop-in');pulse.classList.remove('pulse-ring');
   atk.setAttribute('opacity','0');pulse.setAttribute('opacity','0');
   flips.forEach(g=>{g.classList.remove('flip-anim');
-    g.querySelector('.rflip-img').setAttribute('href','/img/tile-red.webp?v=20270102v170-uat');});
+    g.querySelector('.rflip-img').setAttribute('href','/img/tile-red.webp?v=20270102v176-uat');});
   keeps.forEach(g=>g.classList.remove('keep-pulse'));
   fb.concat(kb).forEach(g=>g.setAttribute('opacity','0'));
   if(stage){stage.textContent=t('rStagePlace');stage.setAttribute('fill','#bae6fd');}
@@ -161,7 +161,7 @@ function rulesDemo(){
   const cells=[...document.querySelectorAll('.rscore-cell')];
   const scoreFlips=[...document.querySelectorAll('.rscore-flip')];
   scoreFlips.forEach(g=>{g.classList.remove('flip-anim');
-    g.querySelector('.rscore-flip-img').setAttribute('href','/img/tile-'+g.dataset.start+'.webp?v=20270102v170-uat');});
+    g.querySelector('.rscore-flip-img').setAttribute('href','/img/tile-'+g.dataset.start+'.webp?v=20270102v176-uat');});
   const moves=[...document.querySelectorAll('.rmove-cell')].sort((a,b)=>a.dataset.move-b.dataset.move);
   const empties=[...document.querySelectorAll('.rscore-empty')];
   const rings=[...document.querySelectorAll('.rcount-ring')];
@@ -188,7 +188,7 @@ function rulesDemo(){
         void g.getBBox;g.classList.add('flip-anim');
         const ring=rings[cells.indexOf(g)];if(ring)ring.classList.add('on');
         rulesTimers.push(setTimeout(()=>{g.querySelector('.rscore-flip-img')
-          .setAttribute('href','/img/tile-'+cell.dataset.owner+'.webp?v=20270102v170-uat');},325));
+          .setAttribute('href','/img/tile-'+cell.dataset.owner+'.webp?v=20270102v176-uat');},325));
       });
       if(scap)scap.textContent=t('rScoreFlipCap',{name:cell.dataset.owner==='blue'?'Blu':'Rex',
         val:cell.dataset.val,flip:cell.dataset.flip,gain:cell.dataset.gain,
@@ -211,7 +211,7 @@ function rulesDemo(){
     if(stage){stage.textContent=t('rStageFlip');stage.setAttribute('fill','#7eeeff');}
     flips.forEach((g,i)=>rulesTimers.push(setTimeout(()=>{
       void g.getBBox;g.classList.add('flip-anim');
-      setTimeout(()=>{g.querySelector('.rflip-img').setAttribute('href','/img/tile-blue.webp?v=20270102v170-uat');
+      setTimeout(()=>{g.querySelector('.rflip-img').setAttribute('href','/img/tile-blue.webp?v=20270102v176-uat');
         if(fb[i])fb[i].setAttribute('opacity','1');},325);
     },i*220)));
   },1900));
@@ -826,17 +826,23 @@ function boardViewBox(cells,size){
 }
 function render(){
   if(!state)return;
-  $('blueName').textContent=(state.players.blue?.name||t('blue'))+' · '+t('blue');
-  $('redName').textContent=(state.players.red?.name||t('waitingJoin'))+' · '+t('red');
-  // Shrink long names to fit the score frame instead of clipping them
-  // (no ellipsis): both names share ONE font size so the two sides stay
-  // on the same baseline at the same size.
-  if(typeof getComputedStyle==='function'){
-    const els=[$('blueName'),$('redName')];
-    els.forEach(el=>el.style.fontSize='');
-    let fs=Math.min(...els.map(el=>parseFloat(getComputedStyle(el).fontSize)));
-    const fits=()=>els.every(el=>!el.clientWidth||el.scrollWidth<=el.clientWidth);
-    while(!fits()&&fs>6.5){fs-=.5;els.forEach(el=>el.style.fontSize=fs+'px')}
+  // Top label: name line 1, Level/difficulty line 2 (not blue/red side).
+  // Name font never shrinks below 9px; long names truncate with ellipsis.
+  const sideLabel=color=>{
+    const pl=state.players[color];
+    if(!pl)return [color==='red'?t('waitingJoin'):t('blue'),''];
+    if(state.mode==='ai'&&color==='red'){
+      const dk={easy:'aiEasy',medium:'aiMedium',hard:'aiHard'}[state.aiDifficulty]||'aiMedium';
+      return [t('computer'),window.flowText?window.flowText(dk):dk];
+    }
+    return [pl.name||t(color),pl.level?'Lv'+pl.level:''];
+  };
+  for(const color of ['blue','red']){
+    const el=$(color+'Name'),[nm,lv]=sideLabel(color);
+    el.textContent='';
+    const n=document.createElement('span');n.className='pname';n.textContent=nm;n.title=nm;
+    const l=document.createElement('span');l.className='plevel';l.textContent=lv||'\u00a0';
+    el.appendChild(n);el.appendChild(l);
   }
   $('blueScore').textContent=state.scores.blue;
   $('redScore').textContent=state.scores.red;
@@ -945,7 +951,7 @@ function render(){
     const tileKey=c.owner==='blue'||c.owner==='red'?c.owner
       :c.owner==='neutral'?'bombed-'+(c.prevOwner||'blue'):'empty';
     const tw=Math.sqrt(3)*size*0.98, th=size*2*0.98;
-    const tile=c.owner==='special'?'':`<image class="tile-img" href="/img/${TILE_IMG[tileKey]}.webp?v=20270102v170-uat" x="${(x-tw/2).toFixed(1)}" y="${(y-th/2).toFixed(1)}" width="${tw.toFixed(1)}" height="${th.toFixed(1)}" preserveAspectRatio="none"></image>`;
+    const tile=c.owner==='special'?'':`<image class="tile-img" href="/img/${TILE_IMG[tileKey]}.webp?v=20270102v176-uat" x="${(x-tw/2).toFixed(1)}" y="${(y-th/2).toFixed(1)}" width="${tw.toFixed(1)}" height="${th.toFixed(1)}" preserveAspectRatio="none"></image>`;
     const icon=c.owner==='special'
       ?ICONS.svg(c.copiedSpecial||c.special,{x:(x-tw/2).toFixed(1),y:(y-th/2).toFixed(1),
         width:tw.toFixed(1),height:th.toFixed(1),className:'board-special-icon',faction:c.specialOwner}):'';
@@ -1269,49 +1275,185 @@ async function place(q,r){
 }
 
 // ---- friends, presence, join approval, chat ----
-let friendsData={friends:[],requestsIn:[],joinStatus:null,onlineCount:0};
+let friendsData={friends:[],requestsIn:[],requestsOut:[],recentOpponents:[],joinStatus:null,onlineCount:0};
 let lastFriendsAt=0, handledJoinAt=0;
 const requestedFriendIds=new Set();
 function updateFriendsUi(){
-  const logged=!!(currentUser&&!currentUser.guestOnly);
+  const logged=friendsUsable();
   $('friendsGuestNote').classList.toggle('hidden',logged);
   $('friendsMain').classList.toggle('hidden',!logged);
   if(logged) loadFriends();
-  else { friendsData={friends:[],requestsIn:[],joinStatus:null,onlineCount:0}; renderFriends(); }
+  else { friendsData={friends:[],requestsIn:[],requestsOut:[],recentOpponents:[],joinStatus:null,onlineCount:0}; renderFriends(); }
 }
 async function loadFriends(force){
-  if(!currentUser||currentUser.guestOnly)return;
+  if(!friendsUsable())return;
   if(!force&&Date.now()-lastFriendsAt<5000)return;
   lastFriendsAt=Date.now();
   try{
     friendsData=await api('/api/friends');
-    renderFriends(); handleJoinStatus();
+    renderFriends(); handleJoinStatus(); maybeShowFriendRequests();
     if(state)renderChat();
   }catch(e){/* presence poll is best-effort */}
 }
 setInterval(()=>loadFriends(true),10000);
+let friendsTab='friends';
+const friendsShown={online:5,offline:5,reqIn:5,reqOut:5,recent:5};
+let friendsSearch='';
+function friendsMsgEl(){return $('friendsPage').classList.contains('hidden')?$('friendsMsg'):$('friendsPageMsg');}
+function friendsUsable(){return !!(currentUser&&(!currentUser.guestOnly||currentUser.superTest));}
+function friendStatusText(f){
+  return t(f.status==='waiting'?'friendWaiting':f.status==='in_game'?'friendInGame':f.online?'friendOnline':'friendOffline');
+}
+function friendRowHtml(f,actions){
+  return `<div class="friend-row"><span class="online-dot${f.online?' on':''}" aria-hidden="true"></span>
+   <span class="friend-main"><span class="friend-name">${esc(f.name)}</span>
+   <span class="friend-sub">Lv ${f.level} · ${friendStatusText(f)}</span></span>${actions||''}</div>`;
+}
+function friendActionsHtml(f){
+  return `${f.waitingRoom?`<button class="friend-btn primary" type="button" data-friend-join="${esc(f.waitingRoom)}" data-private="${f.waitingRoomPrivate?'1':''}">${t('friendJoinRequest')}</button>`:''}
+   ${f.spectateRoom?`<button class="friend-btn primary" type="button" ${f.viewerIsPlayer?`data-friend-rejoin="${esc(f.spectateRoom)}"`:''} data-friend-spectate="${f.viewerIsPlayer?'':esc(f.spectateRoom)}" data-private="${f.viewerIsPlayer?'':f.spectateRoomPrivate?'1':''}">${f.viewerIsPlayer&&typeof flowText==='function'?flowText('rejoinRoom'):t('spectate')}</button>`:''}
+   <button class="friend-btn" type="button" data-friend-remove="${esc(f.id)}">${t('friendRemove')}</button>`;
+}
+function friendsSectionHtml(key,title,rows){
+  if(!rows.length)return '';
+  const shown=Math.min(friendsShown[key]||5,rows.length);
+  return `<div class="friends-section"><div class="friends-section-head"><b>${esc(title)}</b><span>${rows.length}</span></div>`
+    +rows.slice(0,shown).join('')
+    +(shown<rows.length?`<button class="friend-btn friends-loadmore" type="button" data-friends-more="${key}">${t('showMore')}（${shown}/${rows.length}）</button>`:'')
+    +'</div>';
+}
 function renderFriends(){
-  const reqs=friendsData.requestsIn||[], list=friendsData.friends||[];
+  const list=[...(friendsData.friends||[])].sort((a,b)=>(b.online-a.online)||((b.lastPlayedAt||0)-(a.lastPlayedAt||0)));
+  const reqs=friendsData.requestsIn||[], outReqs=friendsData.requestsOut||[];
+  const recent=friendsData.recentOpponents||[];
   const onlineEl=$('friendsOnlineCount');
-  const logged=!!(currentUser&&!currentUser.guestOnly);
+  const logged=friendsUsable();
   onlineEl.classList.toggle('hidden',!logged);
   if(logged)onlineEl.textContent=t('friendsOnline',
     {n:friendsData.onlineCount??list.filter(f=>f.online).length});
-  $('friendRequests').innerHTML=reqs.length
-    ?'<div style="margin-top:10px"><b>'+t('friendRequests')+'</b></div>'+reqs.map(r=>
-      `<div class="friend-row"><span class="friend-main"><span class="friend-name">${esc(r.name)}</span>
-       <span class="friend-sub">Lv ${r.level}</span></span>
-       <button class="friend-btn primary" type="button" data-friend-accept="${esc(r.id)}">${t('friendAccept')}</button>
-       <button class="friend-btn danger" type="button" data-friend-decline="${esc(r.id)}">${t('friendDecline')}</button></div>`).join('')
-    :'';
-  $('friendsList').innerHTML=list.length?list.map(f=>
-    `<div class="friend-row"><span class="online-dot${f.online?' on':''}" aria-hidden="true"></span>
-     <span class="friend-main"><span class="friend-name">${esc(f.name)}</span>
-     <span class="friend-sub">Lv ${f.level} · ${t(f.status==='waiting'?'friendWaiting':f.status==='in_game'?'friendInGame':f.online?'friendOnline':'friendOffline')}</span></span>
-     ${f.waitingRoom?`<button class="friend-btn primary" type="button" data-friend-join="${esc(f.waitingRoom)}" data-private="${f.waitingRoomPrivate?'1':''}">${t('friendJoinRequest')}</button>`:''}
-     ${f.spectateRoom?`<button class="friend-btn primary" type="button" ${f.viewerIsPlayer?`data-friend-rejoin="${esc(f.spectateRoom)}"`:''} data-friend-spectate="${f.viewerIsPlayer?'':esc(f.spectateRoom)}" data-private="${f.viewerIsPlayer?'':f.spectateRoomPrivate?'1':''}">${f.viewerIsPlayer&&typeof flowText==='function'?flowText('rejoinRoom'):t('spectate')}</button>`:''}
-     <button class="friend-btn" type="button" data-friend-remove="${esc(f.id)}">${t('friendRemove')}</button></div>`).join('')
+  // Profile preview: first 3 (online first, then most recently played);
+  // "more" opens the full three-tab friends page.
+  const preview=$('friendsPreview');
+  if(preview)preview.innerHTML=list.length
+    ?list.slice(0,3).map(f=>friendRowHtml(f,'')).join('')
     :'<p class="authnote">'+t('friendsEmpty')+'</p>';
+  const moreBtn=$('friendsMoreBtn');
+  if(moreBtn){
+    const total=list.length+reqs.length+outReqs.length+recent.length;
+    moreBtn.classList.toggle('hidden',!logged||total<=3);
+    moreBtn.textContent=t('friendsViewAll',{n:list.length})
+      +(reqs.length?` · ${t('friendsTabRequests')} ${reqs.length}`:'');
+  }
+  renderFriendsPage(list,reqs,outReqs,recent);
+}
+function renderFriendsPage(list,reqs,outReqs,recent){
+  const page=$('friendsPage'); if(!page||page.classList.contains('hidden'))return;
+  list=list||friendsData.friends||[]; reqs=reqs||friendsData.requestsIn||[];
+  outReqs=outReqs||friendsData.requestsOut||[]; recent=recent||friendsData.recentOpponents||[];
+  $('friendsPageTitle').textContent=t('friendsTitle').replace(/^👥\s*/,'');
+  $('friendsPageOnline').textContent=t('friendsOnline',
+    {n:friendsData.onlineCount??list.filter(f=>f.online).length});
+  const tabLabels={friends:t('friendsTitle').replace(/^👥\s*/,''),
+    requests:t('friendsTabRequests')+(reqs.length?` (${reqs.length})`:''),
+    add:t('friendAdd')};
+  document.querySelectorAll('[data-friends-tab]').forEach(b=>{
+    b.textContent=tabLabels[b.dataset.friendsTab];
+    b.classList.toggle('on',b.dataset.friendsTab===friendsTab);
+    b.setAttribute('aria-selected',b.dataset.friendsTab===friendsTab?'true':'false');
+  });
+  const q=friendsSearch.trim().toLowerCase();
+  const match=f=>!q||String(f.name).toLowerCase().includes(q);
+  let html='';
+  if(friendsTab==='friends'){
+    html+=`<input id="friendsSearch" class="friends-search" maxlength="40" placeholder="${esc(t('friendsSearchPlaceholder'))}" value="${esc(friendsSearch)}">`;
+    const online=list.filter(f=>f.online&&match(f)), offline=list.filter(f=>!f.online&&match(f));
+    html+=friendsSectionHtml('online',t('friendOnline'),online.map(f=>friendRowHtml(f,friendActionsHtml(f))));
+    html+=friendsSectionHtml('offline',t('friendOffline'),offline.map(f=>friendRowHtml(f,friendActionsHtml(f))));
+    if(!online.length&&!offline.length)html+='<p class="authnote">'+t('friendsEmpty')+'</p>';
+  }else if(friendsTab==='requests'){
+    html+=friendsSectionHtml('reqIn',t('friendRequests'),reqs.map(r=>friendRowHtml(r,
+      `<button class="friend-btn primary" type="button" data-friend-accept="${esc(r.id)}">${t('friendAccept')}</button>
+       <button class="friend-btn danger" type="button" data-friend-decline="${esc(r.id)}">${t('friendDecline')}</button>`)));
+    html+=friendsSectionHtml('reqOut',t('friendRequestsOut'),outReqs.map(r=>friendRowHtml(r,
+      `<button class="friend-btn danger" type="button" data-friend-cancel="${esc(r.id)}">${t('friendCancelRequest')}</button>`)));
+    if(!reqs.length&&!outReqs.length)html+='<p class="authnote">'+t('friendsEmpty')+'</p>';
+  }else{
+    html+=`<div class="friend-addrow"><input id="friendQueryPage" maxlength="80" placeholder="${esc(t('friendAddPlaceholder'))}">
+      <button id="friendAddBtnPage" class="joinbtn" type="button">${t('friendAdd')}</button></div>`;
+    html+=friendsSectionHtml('recent',t('friendsRecentOpponents'),recent.map(r=>{
+      const act=r.relation==='friend'?`<span class="friend-tag">${t('friendAlready')}</span>`
+        :r.relation==='requested_out'?`<span class="friend-tag">${t('friendPendingOut')}</span>`
+        :r.relation==='requested_in'?`<button class="friend-btn primary" type="button" data-friend-accept="${esc(r.id)}">${t('friendAccept')}</button>`
+        :`<button class="friend-btn primary" type="button" data-friend-add-id="${esc(r.id)}">${t('friendAdd')}</button>`;
+      return friendRowHtml(r,act);
+    }));
+    if(!recent.length)html+='<p class="authnote">'+t('friendsEmpty')+'</p>';
+  }
+  $('friendsPageBody').innerHTML=html;
+  const search=$('friendsSearch');
+  if(search)search.oninput=()=>{friendsSearch=search.value;
+    const pos=search.selectionStart; renderFriends();
+    const s2=$('friendsSearch'); if(s2){s2.focus(); s2.setSelectionRange(pos,pos);}};
+  const addBtn=$('friendAddBtnPage');
+  if(addBtn)addBtn.onclick=async()=>{
+    const query=$('friendQueryPage').value.trim(); if(!query)return;
+    addBtn.disabled=true;
+    try{
+      const d=await api('/api/friends/request',{query});
+      friendsData=d; renderFriends();
+      $('friendsPageMsg').textContent=t(d.friendsNow||d.alreadyFriends?'friendNowFriends':'friendRequestSent');
+    }catch(e){$('friendsPageMsg').textContent=friendlyError(e.message);}
+    finally{addBtn.disabled=false;}
+  };
+}
+function openFriendsPage(tab){
+  if(tab)friendsTab=tab;
+  $('friendsPage').classList.remove('hidden');
+  document.body.classList.add('friends-open');
+  renderFriends(); loadFriends(true);
+}
+function closeFriendsPage(){
+  $('friendsPage').classList.add('hidden');
+  document.body.classList.remove('friends-open');
+}
+// Friend-request popup on game open (and when one arrives while idle):
+// one at a time, accept/decline; Esc/backdrop defers (stays in profile),
+// never interrupts a game or stacks on another dialog. Seen ids are
+// per-session so a deferred request does not nag every 10s poll.
+const friendReqSeen=new Set(); let friendReqShowing=false;
+async function maybeShowFriendRequests(){
+  if(friendReqShowing||!friendsUsable()||currentUser.superTest)return;
+  if(inActiveGame()||levelNoticeShowing||document.getElementById('splash')
+     ||document.querySelector('dialog[open]')){
+    if((friendsData.requestsIn||[]).some(r=>!friendReqSeen.has(r.id)))
+      setTimeout(maybeShowFriendRequests,1000);
+    return;
+  }
+  const req=(friendsData.requestsIn||[]).find(r=>!friendReqSeen.has(r.id));
+  if(!req)return;
+  friendReqSeen.add(req.id); friendReqShowing=true;
+  try{
+    const accept=await new Promise(done=>{
+      const d=$('friendDialog'); if(!d){done(null);return;}
+      $('friendDialogMsg').textContent=t('friendRequestPopup',{name:req.name,level:req.level});
+      $('friendDialogAccept').textContent=t('friendAccept');
+      $('friendDialogDecline').textContent=t('friendDecline');
+      let settled=false;
+      const end=v=>{if(settled)return;settled=true;try{d.close();}catch(e){}done(v);};
+      $('friendDialogAccept').onclick=()=>end(true);
+      $('friendDialogDecline').onclick=()=>end(false);
+      d.oncancel=e=>{e.preventDefault();end(null);};
+      d.onclick=e=>{if(e.target===d)end(null);};
+      if(d.open)d.close();
+      d.showModal();
+    });
+    if(accept!==null){
+      friendsData=await api('/api/friends/respond',{fromId:req.id,accept});
+      renderFriends();
+      if(accept)$('friendsMsg').textContent=t('friendNowFriends');
+    }
+  }catch(e){/* request may have been handled in profile meanwhile */}
+  finally{ friendReqShowing=false; maybeShowFriendRequests(); }
 }
 async function handleJoinStatus(){
   const js=friendsData.joinStatus;
@@ -1341,10 +1483,22 @@ $('friendAddBtn').onclick=async()=>{
   }catch(e){$('friendsMsg').textContent=friendlyError(e.message);}
   finally{$('friendAddBtn').disabled=false;}
 };
-$('friendsBox').addEventListener('click',async e=>{
+$('friendsMoreBtn').onclick=()=>openFriendsPage('friends');
+$('friendsBackBtn').onclick=closeFriendsPage;
+document.querySelectorAll('[data-friends-tab]').forEach(b=>b.onclick=()=>{friendsTab=b.dataset.friendsTab;renderFriends();});
+async function friendsClick(e){
+  const more=e.target.closest('[data-friends-more]');
+  if(more){friendsShown[more.dataset.friendsMore]=(friendsShown[more.dataset.friendsMore]||5)+10;renderFriends();return;}
+  const addId=e.target.closest('[data-friend-add-id]');
+  if(addId){addId.disabled=true;
+    try{friendsData=await api('/api/friends/request',{accountId:addId.dataset.friendAddId});
+      renderFriends();$('friendsPageMsg').textContent=t('friendRequestSent');}
+    catch(err){$('friendsPageMsg').textContent=friendlyError(err.message);addId.disabled=false;}
+    return;}
   const acc=e.target.closest('[data-friend-accept]');
   const dec=e.target.closest('[data-friend-decline]');
   const rem=e.target.closest('[data-friend-remove]');
+  const cancelReq=e.target.closest('[data-friend-cancel]');
   const join=e.target.closest('[data-friend-join]');
   const spectate=e.target.closest('[data-friend-spectate]');
   const rejoin=e.target.closest('[data-friend-rejoin]');
@@ -1353,11 +1507,15 @@ $('friendsBox').addEventListener('click',async e=>{
       friendsData=await api('/api/friends/respond',
         {fromId:(acc||dec).dataset.friendAccept||(acc||dec).dataset.friendDecline,accept:!!acc});
       renderFriends();
-      if(acc)$('friendsMsg').textContent=t('friendNowFriends');
+      if(acc)friendsMsgEl().textContent=t('friendNowFriends');
+    }else if(cancelReq){
+      cancelReq.disabled=true;
+      friendsData=await api('/api/friends/cancel',{toId:cancelReq.dataset.friendCancel});
+      renderFriends(); friendsMsgEl().textContent=t('friendRequestCancelled');
     }else if(rem){
       if(window.confirmFriendRemove&&!await confirmFriendRemove(rem.dataset.friendRemove))return;
       friendsData=await api('/api/friends/remove',{id:rem.dataset.friendRemove});
-      renderFriends(); $('friendsMsg').textContent=t('friendRemoved');
+      renderFriends(); friendsMsgEl().textContent=t('friendRemoved');
     }else if(join){
       const roomPassword=join.dataset.private?await hexPrompt(t('roomPasswordPrompt')):null;
       if(join.dataset.private&&roomPassword===null)return;
@@ -1382,10 +1540,12 @@ $('friendsBox').addEventListener('click',async e=>{
       try{ if(await offerTicketRefill(async()=>{join.click();}))return; }
       catch(e2){ $('friendsMsg').textContent=friendlyError(e2.message); return; }
     }
-    $('friendsMsg').textContent=friendlyError(err.message);
+    friendsMsgEl().textContent=friendlyError(err.message);
     if(join)join.disabled=false;
     if(spectate)spectate.disabled=false;}
-});
+}
+$('friendsBox').addEventListener('click',friendsClick);
+$('friendsPage').addEventListener('click',friendsClick);
 // v158 abandonment banner: opponent left; after 10 minutes the
 // remaining player chooses forfeit win or cancel+refund. The server
 // never auto-judges, and the banner says so in plain words.
