@@ -612,6 +612,30 @@ function seedUatFriendFixtures(acct){
       color:'blue',result:['win','loss','draw'][i%3],
       scoreFor:80+i,scoreAgainst:70+i,xpEarned:100,tokensEarned:0,uatFixture:true};})]
     .sort((x,y)=>String(y.at).localeCompare(String(x.at))).slice(0,200);
+  // First three online friends demonstrate the three live states in the
+  // profile preview: 01 open empty room (申請加入), 02 in a match
+  // (觀戰), 03 plain online. Real fixture rooms, reseeded each login so
+  // the buttons actually work; never port to formal/Online.
+  const host=store.getAccount(ids.online[0]);
+  const battler=store.getAccount(ids.online[1]);
+  host.uatFixtureStatus='waiting'; battler.uatFixtureStatus='in_game';
+  let opp=store.getAccount('uat-friend-battle-opp');
+  if(!opp){ opp=createAccount({name:'對戰對手',email:'uat-friend-battle-opp@uat.invalid'});
+    store.accounts.delete(opp.id); opp.id='uat-friend-battle-opp';
+    opp.providers={email:{sub:'uat-friend-battle-opp@uat.invalid',linkedAt:now}};
+    store.setAccount(opp.id,opp); }
+  opp.name='對戰對手'; opp.uatFixture=true; opp.uatFixtureStatus='in_game';
+  opp.friends=[]; opp.friendReqIn=[]; opp.lastPlayedAt=now; opp.lastLoginAt=now;
+  const fixtureRoom=(code,status,blue,red)=>({
+    code, mode:'room', status, createdAt:now, updatedAt:now, uatFixture:true,
+    players:{ blue:{name:blue.name,accountId:blue.id,token:uid(),present:true,leftAt:null,leaveKind:null,lastSeenAt:now},
+              red:red?{name:red.name,accountId:red.id,token:uid(),present:true,leftAt:null,leaveKind:null,lastSeenAt:now}:null },
+    game:newGame({sizeKey:'medium',specialMode:'random',level:levelFromXp(blue.xp),unlockedSpecials:blue.unlockedSpecials,dealOrder:'random'}),
+    poolLevel:levelFromXp(blue.xp),poolUnlocked:(blue.unlockedSpecials||[]).slice(),
+    creatorLevel:levelFromXp(blue.xp),creatorUnlocked:(blue.unlockedSpecials||[]).slice(),
+    reveal:{status:'none',requestedBy:null}, joinRequests:[], messages:[], spectators:[] });
+  store.setRoom('UATW01',fixtureRoom('UATW01','waiting',host,null));
+  store.setRoom('UATB02',fixtureRoom('UATB02','playing',battler,opp));
 }
 // UAT ONLY: manx2 super-test double-tap on 可玩局數 refills to 5/5.
 function refillUatSuperEnergy(acct){
