@@ -23,7 +23,7 @@ function hexDialog(msg,{input=false,danger=false,okLabel=null,cancelLabel=null}=
     $('hexDialogCancel').textContent=cancelLabel||HEX_DIALOG_LABELS.cancel[li];
     const ok=$('hexDialogOk');ok.textContent=okLabel||HEX_DIALOG_LABELS.ok[li];
     ok.className='hex-btn '+(danger?'danger':'primary');
-    inp.hidden=!input;inp.value='';
+    inp.hidden=!input;inp.value='';inp.type=input?'password':'text';
     let settled=false;
     const end=v=>{if(settled)return;settled=true;try{d.close();}catch(e){}done(v);};
     ok.onclick=()=>end(input?inp.value:true);
@@ -126,6 +126,35 @@ async function showLevelNotices(user){
   }finally{ levelNoticeShowing=false; renderAuth(); }
 }
 window.hexPrompt=msg=>hexDialog(msg,{input:true});
+
+// v200-uat private-room spectating: one password path for every entry
+// (friend list, home friend rooms, online list, started-match prompt,
+// room-code full room). Private rooms prompt before calling; a wrong or
+// missing password re-prompts with the reason instead of dead-ending.
+// Cancel returns null and never calls spectate. Server still enforces
+// friend-only + password; no password is stored.
+async function spectateWithPassword(code,roomPassword='',privateRoom=false){
+  let pw=String(roomPassword||'').trim();
+  while(true){
+    if(privateRoom&&!pw){
+      pw=await hexPrompt(t('roomPasswordPrompt'));
+      if(pw===null)return null;
+      pw=String(pw).trim();
+      if(!pw)continue;
+    }
+    try{
+      return await api(`/api/rooms/${code}/spectate`,{roomPassword:pw});
+    }catch(e){
+      if(e.message!=='room_password_required'&&e.message!=='room_password_wrong')
+        throw e;
+      pw=await hexPrompt(friendlyError(e.message)+'\n'+t('roomPasswordPrompt'));
+      if(pw===null)return null;
+      pw=String(pw).trim();
+      privateRoom=true;
+    }
+  }
+}
+window.hexSpectateWithPassword=spectateWithPassword;
 let sfxMoveSeen=null,sfxOwnMove=false,sfxEndSeen=null;
 const hexReturningPlayer=!!(localStorage.getItem('hexDeviceId')||localStorage.getItem('hexName'));
 let deviceId=localStorage.getItem('hexDeviceId');
@@ -160,7 +189,7 @@ function rulesDemo(){
   atk.classList.remove('hex-drop-in');pulse.classList.remove('pulse-ring');
   atk.setAttribute('opacity','0');pulse.setAttribute('opacity','0');
   flips.forEach(g=>{g.classList.remove('flip-anim');
-    g.querySelector('.rflip-img').setAttribute('href','/img/tile-red.webp?v=20270102v195-uat');});
+    g.querySelector('.rflip-img').setAttribute('href','/img/tile-red.webp?v=20270102v200-uat');});
   keeps.forEach(g=>g.classList.remove('keep-pulse'));
   fb.concat(kb).forEach(g=>g.setAttribute('opacity','0'));
   if(stage){stage.textContent=t('rStagePlace');stage.setAttribute('fill','#bae6fd');}
@@ -168,7 +197,7 @@ function rulesDemo(){
   const cells=[...document.querySelectorAll('.rscore-cell')];
   const scoreFlips=[...document.querySelectorAll('.rscore-flip')];
   scoreFlips.forEach(g=>{g.classList.remove('flip-anim');
-    g.querySelector('.rscore-flip-img').setAttribute('href','/img/tile-'+g.dataset.start+'.webp?v=20270102v195-uat');});
+    g.querySelector('.rscore-flip-img').setAttribute('href','/img/tile-'+g.dataset.start+'.webp?v=20270102v200-uat');});
   const moves=[...document.querySelectorAll('.rmove-cell')].sort((a,b)=>a.dataset.move-b.dataset.move);
   const empties=[...document.querySelectorAll('.rscore-empty')];
   const rings=[...document.querySelectorAll('.rcount-ring')];
@@ -195,7 +224,7 @@ function rulesDemo(){
         void g.getBBox;g.classList.add('flip-anim');
         const ring=rings[cells.indexOf(g)];if(ring)ring.classList.add('on');
         rulesTimers.push(setTimeout(()=>{g.querySelector('.rscore-flip-img')
-          .setAttribute('href','/img/tile-'+cell.dataset.owner+'.webp?v=20270102v195-uat');},325));
+          .setAttribute('href','/img/tile-'+cell.dataset.owner+'.webp?v=20270102v200-uat');},325));
       });
       if(scap)scap.textContent=t('rScoreFlipCap',{name:cell.dataset.owner==='blue'?'Blu':'Rex',
         val:cell.dataset.val,flip:cell.dataset.flip,gain:cell.dataset.gain,
@@ -218,7 +247,7 @@ function rulesDemo(){
     if(stage){stage.textContent=t('rStageFlip');stage.setAttribute('fill','#7eeeff');}
     flips.forEach((g,i)=>rulesTimers.push(setTimeout(()=>{
       void g.getBBox;g.classList.add('flip-anim');
-      setTimeout(()=>{g.querySelector('.rflip-img').setAttribute('href','/img/tile-blue.webp?v=20270102v195-uat');
+      setTimeout(()=>{g.querySelector('.rflip-img').setAttribute('href','/img/tile-blue.webp?v=20270102v200-uat');
         if(fb[i])fb[i].setAttribute('opacity','1');},325);
     },i*220)));
   },1900));
@@ -243,7 +272,7 @@ async function api(path,body){
     headers:{'Content-Type':'application/json'},
     body:body?JSON.stringify(body):undefined});
   const d=await r.json().catch(()=>({}));
-  if(!r.ok) throw new Error(d.message||d.error||('HTTP '+r.status));
+  if(!r.ok){const e=new Error(d.error||d.message||('HTTP '+r.status));e.data=d;throw e;}
   return d;
 }
 let histShown=3, histShownFor=null;
@@ -259,7 +288,7 @@ function friendlyError(msg){
     shop_not_configured:t('shopSoon'),guest_must_bind:t('buyGuest'),
     player_not_found:t('friendNotFound'),multiple_matches:t('friendMultiple'),
     cannot_add_self:t('friendSelf'),not_friends:t('friendNotFound'),
-    room_not_waiting:t('friendJoinDeclined'),room_not_in_game:t('spectateUnavailable'),
+    room_not_waiting:t('friendJoinDeclined'),room_started:t('friendRoomStartedSpectate'),room_not_in_game:t('spectateUnavailable'),
     cannot_spectate_own_game:t('spectateUnavailable'),spectators_full:t('spectateUnavailable'),
     login_required:t('buyLogin'),
     room_password_required:t('errRoomPasswordRequired'),room_password_wrong:t('errRoomPasswordWrong'),
@@ -267,6 +296,68 @@ function friendlyError(msg){
   return map[msg]||t('serverFail');
 }
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+// v200-uat: battle spectator line shows count only. Long-press (450ms,
+// same as special-card info) opens the spectator name list; names are
+// never printed inline, so a full 20-spectator room cannot overflow.
+let spectatorListShownAt=0;
+function closeSpectatorList(){
+  const overlay=document.getElementById('spectatorListOverlay');
+  if(overlay)overlay.hidden=true;
+}
+function showSpectatorList(){
+  const names=(state&&state.spectators||[]).map(sp=>sp.name).filter(Boolean);
+  if(!names.length){closeSpectatorList();return;}
+  let overlay=document.getElementById('spectatorListOverlay');
+  if(!overlay){
+    overlay=document.createElement('div');
+    overlay.id='spectatorListOverlay';
+    overlay.className='special-info-overlay spectator-list-overlay';
+    overlay.hidden=true;
+    overlay.innerHTML='<div class="special-info-card spectator-list-card" role="dialog" aria-modal="true" aria-labelledby="spectatorListTitle"><button type="button" class="special-info-close spectator-list-close" aria-label="Close">×</button><h3 id="spectatorListTitle" class="spectator-list-title"></h3><ul class="spectator-list"></ul></div>';
+    document.body.appendChild(overlay);
+    overlay.addEventListener('click',e=>{
+      if(Date.now()-spectatorListShownAt<800)return;
+      if(e.target===overlay)closeSpectatorList();
+    });
+    overlay.querySelector('.spectator-list-close').addEventListener('click',()=>{
+      if(Date.now()-spectatorListShownAt>=800)closeSpectatorList();
+    });
+    document.addEventListener('keydown',e=>{
+      if(e.key==='Escape'&&!overlay.hidden)closeSpectatorList();
+    });
+  }
+  overlay.querySelector('.spectator-list-title').innerHTML=
+    '<img class="btn-eye-icon spectator-list-eye" src="/img/icon-spectate.png" alt="" aria-hidden="true"><span>'+
+    esc(t('spectatorsListTitle'))+' ('+names.length+')</span>';
+  const list=overlay.querySelector('.spectator-list');
+  list.textContent='';
+  for(const name of names){
+    const li=document.createElement('li');li.textContent=name;list.appendChild(li);
+  }
+  if(overlay.hidden)spectatorListShownAt=Date.now();
+  overlay.hidden=false;
+}
+function attachSpectatorLongPress(el){
+  if(!el||el.dataset.longPressBound)return;
+  el.dataset.longPressBound='1';
+  let timer=null,startX=0,startY=0;
+  const clear=()=>{if(timer){clearTimeout(timer);timer=null;}};
+  el.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='mouse'&&e.button!==0)return;
+    startX=e.clientX;startY=e.clientY;clear();
+    timer=setTimeout(showSpectatorList,450);
+  });
+  el.addEventListener('pointermove',e=>{
+    if(Math.hypot(e.clientX-startX,e.clientY-startY)>10)clear();
+  });
+  ['pointerup','pointercancel','pointerleave'].forEach(ev=>
+    el.addEventListener(ev,clear));
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+  el.addEventListener('keydown',e=>{
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();showSpectatorList();}
+  });
+}
 // Bottom-nav views: home is play-first; profile/shop/offers/help are
 // separate screens so the lobby is never one long scroll.
 function showView(name){
@@ -729,8 +820,9 @@ $('joinBtn').onclick=async()=>{
   }catch(e){
     if(e.message==='room_full'){
       // v156: third party can only spectate, never take a seat.
-      try{ const d=await api(`/api/rooms/${code}/spectate`,
-        {roomPassword:$('joinRoomPassword')?.value.trim()||''});
+      try{ const d=await spectateWithPassword(code,
+          $('joinRoomPassword')?.value.trim()||'',false);
+        if(!d)return;
         $('joinDialog')?.close(); enterGame(d); return;
       }catch(e2){ const m=t('joinFail',{msg:friendlyError(e2.message)});
         $('lobbyMsg').textContent=m; if($('joinMsg'))$('joinMsg').textContent=m; return; }
@@ -860,15 +952,20 @@ function render(){
   $('blueScore').textContent=state.scores.blue;
   $('redScore').textContent=state.scores.red;
   const spec=isSpectator();
-  $('roomInfo').textContent=tutorial?t('tutTitle'):spec?t('spectating')
+  if(spec&&!tutorial)$('roomInfo').innerHTML='<img class="btn-eye-icon battle-eye-icon" src="/img/icon-spectate.png" alt="" aria-hidden="true"><span>'+esc(t('spectating'))+'</span>';
+  else $('roomInfo').textContent=tutorial?t('tutTitle')
     :state.mode==='room'?t('room',{code:state.code})+' ⧉':t(state.mode==='ai'?'modeAI':'modeLocal');
   $('roomInfo').dataset.code=!spec&&state.mode==='room'?state.code:'';
   if($('roomInfo').parentElement)$('roomInfo').parentElement.classList.toggle('tut-hide',!!tutorial);
   const specCount=(state.spectators||[]).length;
   const specInfo=$('spectatorInfo');
   specInfo.classList.toggle('hidden',!specCount);
-  if(specCount)specInfo.textContent=t('spectatorsWatching',{n:specCount})+
-    ' · '+state.spectators.map(sp=>sp.name).join('、');
+  attachSpectatorLongPress(specInfo);
+  specInfo.title=t('spectatorsListHint');
+  specInfo.setAttribute('aria-label',t('spectatorsWatching',{n:specCount})+' · '+t('spectatorsListHint'));
+  if(specCount)specInfo.innerHTML='<img class="btn-eye-icon battle-eye-icon" src="/img/icon-spectate.png" alt="" aria-hidden="true"><span>'+esc(t('spectatorsWatching',{n:specCount}))+'</span>';
+  const specOverlay=document.getElementById('spectatorListOverlay');
+  if(specOverlay&&!specOverlay.hidden)showSpectatorList();
   const mine=myColor();
   const deckText=t('deck',{blue:(state.deckCounts.blue+state.hands.blue.length)+'('+state.deckCounts.blue+')',red:(state.deckCounts.red+state.hands.red.length)+'('+state.deckCounts.red+')'});
   $('turnInfo').textContent=tutorial?t('tutFree'):state.gameStatus==='finished'
@@ -884,7 +981,7 @@ function render(){
   $('gameMenuBtn').setAttribute('aria-label',t('menu'));
   $('gameMenuBtn').title=t('menu');
   $('leaveBtn').classList.toggle('hidden',!!tutorial||!gameMenuOpen);
-  $('leaveBtn').textContent=t(finished?'leave':'leaveGame');
+  $('leaveBtn').textContent=t(spec?'leaveSpectating':finished?'leave':'leaveGame');
   const revealBtn=$('revealBtn');
   const revealAccept=state.reveal.status==='requested'&&state.reveal.requestedBy!==mine;
   const revealPending=state.reveal.status==='requested'&&state.reveal.requestedBy===mine;
@@ -964,7 +1061,7 @@ function render(){
     const tileKey=c.owner==='blue'||c.owner==='red'?c.owner
       :c.owner==='neutral'?'bombed-'+(c.prevOwner||'blue'):'empty';
     const tw=Math.sqrt(3)*size*0.98, th=size*2*0.98;
-    const tile=c.owner==='special'?'':`<image class="tile-img" href="/img/${TILE_IMG[tileKey]}.webp?v=20270102v195-uat" x="${(x-tw/2).toFixed(1)}" y="${(y-th/2).toFixed(1)}" width="${tw.toFixed(1)}" height="${th.toFixed(1)}" preserveAspectRatio="none"></image>`;
+    const tile=c.owner==='special'?'':`<image class="tile-img" href="/img/${TILE_IMG[tileKey]}.webp?v=20270102v200-uat" x="${(x-tw/2).toFixed(1)}" y="${(y-th/2).toFixed(1)}" width="${tw.toFixed(1)}" height="${th.toFixed(1)}" preserveAspectRatio="none"></image>`;
     const icon=c.owner==='special'
       ?ICONS.svg(c.copiedSpecial||c.special,{x:(x-tw/2).toFixed(1),y:(y-th/2).toFixed(1),
         width:tw.toFixed(1),height:th.toFixed(1),className:'board-special-icon',faction:c.specialOwner}):'';
@@ -1324,7 +1421,11 @@ function friendRowHtml(f,actions){
    <span class="friend-sub">Lv ${f.level} · ${friendStatusText(f)}</span></span>${actions||''}</div>`;
 }
 function friendActionsHtml(f,includeRemove=true){
-  return `${f.waitingRoom?`<button class="friend-btn primary" type="button" data-friend-join="${esc(f.waitingRoom)}" data-private="${f.waitingRoomPrivate?'1':''}">${t('friendJoinRequest')}</button>`:''}
+  const joinPending=f.waitingRoom&&friendsData.joinStatus&&friendsData.joinStatus.status==='pending'
+    &&friendsData.joinStatus.code===f.waitingRoom;
+  return `${f.waitingRoom?(joinPending
+    ?`<button class="friend-btn danger" type="button" data-friend-join-cancel="${esc(f.waitingRoom)}">${t('friendJoinCancel')}</button>`
+    :`<button class="friend-btn primary" type="button" data-friend-join="${esc(f.waitingRoom)}" data-private="${f.waitingRoomPrivate?'1':''}">${t('friendJoinRequest')}</button>`):''}
    ${f.spectateRoom?`<button class="friend-btn primary" type="button" ${f.viewerIsPlayer?`data-friend-rejoin="${esc(f.spectateRoom)}"`:''} data-friend-spectate="${f.viewerIsPlayer?'':esc(f.spectateRoom)}" data-private="${f.viewerIsPlayer?'':f.spectateRoomPrivate?'1':''}">${f.viewerIsPlayer&&typeof flowText==='function'?flowText('rejoinRoom'):'<img class="btn-eye-icon" src="/img/icon-spectate.png" alt="" aria-hidden="true"><span>'+esc(t('spectate'))+'</span>'}</button>`:''}
    ${includeRemove?`<button class="friend-btn" type="button" data-friend-remove="${esc(f.id)}">${t('friendRemove')}</button>`:''}`;
 }
@@ -1507,17 +1608,33 @@ async function maybeShowFriendRequests(){
     if(accept!==null){
       friendsData=await api('/api/friends/respond',{fromId:req.id,accept});
       renderFriends();
-      if(accept)$('friendsMsg').textContent=t('friendNowFriends');
+      $('friendsMsg').textContent=t(friendsData.alreadyFriends?'friendRaceAccepted'
+        :friendsData.alreadyHandled?'friendRequestAlreadyHandled'
+        :accept?'friendNowFriends':'friendRequestDeclined');
     }
   }catch(e){/* request may have been handled in profile meanwhile */}
   finally{ friendReqShowing=false; maybeShowFriendRequests(); }
+}
+async function promptSpectateStarted(code,roomPassword,privateRoom){
+  const ok=await hexConfirm(t('friendRoomStartedSpectate'),{okLabel:t('spectate')});
+  if(!ok)return false;
+  const d=await spectateWithPassword(code,roomPassword||'',!!privateRoom);
+  if(!d)return false;
+  enterGame(d);return true;
 }
 async function handleJoinStatus(){
   const js=friendsData.joinStatus;
   if(!js||js.at===handledJoinAt)return;
   if(js.status==='pending'){$('friendsMsg').textContent=t('friendJoinPending');return;}
+  if(js.status==='declined'&&js.canSpectate&&
+     (document.getElementById('splash')||document.querySelector('dialog[open]'))){
+    setTimeout(handleJoinStatus,1000);return;}
   handledJoinAt=js.at;
+  if(js.status==='cancelled'){$('friendsMsg').textContent=t('friendJoinCancelled');return;}
   if(js.status==='declined'){
+    if(js.canSpectate&&js.code&&!inActiveGame()){
+      try{ if(await promptSpectateStarted(js.code,'',js.privateRoom))return; }catch(e){}
+    }
     $('friendsMsg').textContent=t('friendJoinDeclined');
     $('lobbyMsg').textContent=t('friendJoinDeclined'); return;
   }
@@ -1558,41 +1675,58 @@ async function friendsClick(e){
   const rem=e.target.closest('[data-friend-remove]');
   const cancelReq=e.target.closest('[data-friend-cancel]');
   const join=e.target.closest('[data-friend-join]');
+  const joinCancel=e.target.closest('[data-friend-join-cancel]');
   const spectate=e.target.closest('[data-friend-spectate]');
   const rejoin=e.target.closest('[data-friend-rejoin]');
   try{
     if(acc||dec){
+      (acc||dec).disabled=true;
       friendsData=await api('/api/friends/respond',
         {fromId:(acc||dec).dataset.friendAccept||(acc||dec).dataset.friendDecline,accept:!!acc});
       renderFriends();
-      if(acc)friendsMsgEl().textContent=t('friendNowFriends');
+      friendsMsgEl().textContent=t(friendsData.alreadyFriends?'friendRaceAccepted'
+        :friendsData.alreadyHandled?'friendRequestAlreadyHandled'
+        :acc?'friendNowFriends':'friendRequestDeclined');
     }else if(cancelReq){
       cancelReq.disabled=true;
       friendsData=await api('/api/friends/cancel',{toId:cancelReq.dataset.friendCancel});
-      renderFriends(); friendsMsgEl().textContent=t('friendRequestCancelled');
+      renderFriends();
+      friendsMsgEl().textContent=t(friendsData.alreadyFriends?'friendRaceAccepted'
+        :friendsData.alreadyHandled?'friendRequestAlreadyHandled':'friendRequestCancelled');
     }else if(rem){
       if(window.confirmFriendRemove&&!await confirmFriendRemove(rem.dataset.friendRemove))return;
       friendsData=await api('/api/friends/remove',{id:rem.dataset.friendRemove});
       renderFriends(); friendsMsgEl().textContent=t('friendRemoved');
+    }else if(joinCancel){
+      joinCancel.disabled=true;
+      const d=await api(`/api/rooms/${joinCancel.dataset.friendJoinCancel}/join-request-cancel`,{});
+      await loadFriends(true);
+      friendsMsgEl().textContent=t(d.alreadyApproved?'friendJoinPending':'friendJoinCancelled');
     }else if(join){
       const roomPassword=join.dataset.private?await hexPrompt(t('roomPasswordPrompt')):null;
       if(join.dataset.private&&roomPassword===null)return;
       join.disabled=true;
       await api(`/api/rooms/${join.dataset.friendJoin}/join-request`,{roomPassword:roomPassword||''});
-      $('friendsMsg').textContent=t('friendJoinPending');
-      loadFriends(true);
+      await loadFriends(true);
+      friendsMsgEl().textContent=t('friendJoinPending');
     }else if(rejoin){
       rejoin.disabled=true;
       const d=await api(`/api/rooms/${rejoin.dataset.friendRejoin}/join`,{deviceId});
       enterGame(d);
     }else if(spectate&&spectate.dataset.friendSpectate){
-      const roomPassword=spectate.dataset.private?await hexPrompt(t('roomPasswordPrompt')):null;
-      if(spectate.dataset.private&&roomPassword===null)return;
       spectate.disabled=true;
-      const d=await api(`/api/rooms/${spectate.dataset.friendSpectate}/spectate`,{roomPassword:roomPassword||''});
+      const d=await spectateWithPassword(spectate.dataset.friendSpectate,'',
+        !!spectate.dataset.private);
+      if(!d){spectate.disabled=false;return;}
       enterGame(d);
     }
   }catch(err){
+    if(err.message==='room_started'&&join&&err.data&&err.data.canSpectate){
+      join.disabled=false;
+      try{ await promptSpectateStarted(err.data.code||join.dataset.friendJoin,'',err.data.privateRoom); }
+      catch(e2){ friendsMsgEl().textContent=friendlyError(e2.message); }
+      loadFriends(true); return;
+    }
     if(err.message==='out_of_energy'&&join){
       join.disabled=false;
       try{ if(await offerTicketRefill(async()=>{join.click();}))return; }
