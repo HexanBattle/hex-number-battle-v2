@@ -499,6 +499,10 @@ class PersistentStore {
       if (a.deviceId === deviceId || (a.providers.guest && a.providers.guest.sub === deviceId)) return a;
     return null;
   }
+  findAccountsByDevice(deviceId){
+    return [...this.accounts.values()].filter(a =>
+      a.deviceId === deviceId || (a.providers.guest && a.providers.guest.sub === deviceId));
+  }
   findAccountByProvider(provider, sub){
     for (const a of this.accounts.values())
       if (a.providers[provider] && a.providers[provider].sub === sub) return a;
@@ -524,10 +528,17 @@ function createAccount({ name, email, deviceId } = {}){
   store.setAccount(a.id, a);
   return a;
 }
+const isUatSuperName = name => String(name||'').trim().toLowerCase()==='manx2';
 function getOrCreateGuestAccount(name, deviceId){
-  let a = deviceId ? store.findAccountByDevice(deviceId) : null;
-  // A deviceId alone must never impersonate a bound (real-login) account.
-  if (a && !isGuestOnly(a)) a = null;
+  // A deviceId alone must never impersonate a bound (real-login) account,
+  // nor resurrect the UAT manx2 super-test account: that hidden account is
+  // only entered when "manx2" is manually typed for guest play. A blank or
+  // other name on the same device gets/keeps a separate normal guest.
+  const candidates = (deviceId ? store.findAccountsByDevice(deviceId) : [])
+    .filter(a => isGuestOnly(a));
+  let a = isUatSuperName(name)
+    ? (candidates.find(x=>x.superTest) || candidates[0] || null)
+    : (candidates.find(x=>!x.superTest) || null);
   if (!a) a = createAccount({ name, deviceId });
   if (name) a.name = [...String(name)].slice(0,12).join('');
   store.save();
@@ -798,7 +809,9 @@ function grantBindingReward(acct, provider){
  */
 function guestAccountByDevice(deviceId){
   if (!deviceId) return null;
-  const a = store.findAccountByDevice(String(deviceId).slice(0,80));
+  // Device alone never resurrects manx2 super-test (manual name required).
+  const a = store.findAccountsByDevice(String(deviceId).slice(0,80))
+    .find(x=>isGuestOnly(x)&&!x.superTest) || null;
   return a && isGuestOnly(a) ? a : null;
 }
 function resolveProviderLogin({ provider, sub, email, name, currentAccount }){
@@ -3026,8 +3039,9 @@ const server = http.createServer(async (req,res)=>{
     if (p==='/api/auth/guest' && req.method==='POST'){
       if (!sameOriginOk(req)) return send(res,403,{error:'bad_origin'});
       const b=await readBody(req);
-      const acct = me || getOrCreateGuestAccount(b.name, b.deviceId);
-      if(!me) applyUatSuperTest(acct,b.name);
+      const acct = (me && !(me.superTest && !isUatSuperName(b.name)))
+        ? me : getOrCreateGuestAccount(b.name, b.deviceId);
+      if(acct!==me) applyUatSuperTest(acct,b.name);
       acct.lastLoginAt=Date.now(); store.save();
       createSession(res, req, acct);
       return send(res,200,{ user:publicAccount(acct,true) });
